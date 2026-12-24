@@ -8,4 +8,6 @@ for(const key of['q','e','r']){const a=fighter(0,-5),d=fighter(1,5),ev=[];a.en=1
 {const a=fighter(0,-2),d=fighter(1,2);a.en=100;act(a,d,'f',()=>{});for(let i=0;i<150;i++){step(a,d,.02,()=>{});assert(d.stun>0)}console.log('f ok')}
 for(const k of[0,1])for(const key of['atk','q','e','r']){const a=fighter(k,0),d=fighter(1-k,2);a.en=100;assert(act(a,d,key,()=>{}));for(let i=0;i<200;i++)step(a,d,.02,()=>{});assert(d.hp<200,k+key)}
 for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5);for(let i=0;i<1500;i++){think(d,a,.04,l,()=>{});think(a,d,.04,l,()=>{});step(d,a,.04,()=>{});step(a,d,.04,()=>{})}assert(a.hp<200&&d.hp<200,l)}
+{const a=fighter(1,-5),d=fighter(0,5),ev=[];a.en=100;a.hand={x:-4.5,y:1.3,z:0};const emit=(t,o)=>ev.push([t,o.x]);assert(act(a,d,'e',emit));let x;for(let i=0;i<200;i++){step(a,d,.02,emit);if(a.shot?.live&&x===undefined)x=a.shot.x}
+ assert(Math.abs(x+4.5)<.01);assert.equal(d.hp,182);assert.equal(ev.filter(e=>e[0]==='hit').length,1);assert(ev.find(e=>e[0]==='boom')[1]>3);console.log('brasa ok')}
 console.log('dois lutadores e IA ok')
