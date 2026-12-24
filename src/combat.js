@@ -1,8 +1,8 @@
 export const KITS=[
- {name:'Kael',color:0x22e6d0,skills:{q:['Poço',20,4,14,14,'orb'],e:['Estouro',30,6,18,12,'nova'],r:['Lança prisma',60,14,32,30,'lance']},domain:['Observatório de vidro','stun']},
- {name:'Voraz',color:0xffa21f,skills:{q:['Foice',18,3,12,11,'slash'],e:['Brasa',30,7,18,5,'burst'],r:['Mil lâminas',60,14,34,9,'flurry']},domain:['Forja eclipse','burn']}];
+ {name:'Kael',color:0x2f7bff,skills:{q:['Poço',20,4,14,14,'orb'],e:['Estouro',30,6,18,12,'nova'],r:['Lança prisma',60,14,32,30,'lance']},domain:['Observatório de vidro','stun']},
+ {name:'Voraz',color:0xffa21f,skills:{q:['Foice',18,3,12,11,'slash'],e:['Brasa',30,7,18,12,'ember'],r:['Mil lâminas',60,14,34,9,'flurry']},domain:['Forja eclipse','burn']}];
 // projéteis: carga (s), velocidade, raio de acerto, empurrão
-export const SHOT={orb:[.7,11,.9,0],nova:[.9,17,.9,4.5],lance:[1.7,22,1.6,5]};
+export const SHOT={orb:[.7,11,.9,0],nova:[.9,17,.9,4.5],ember:[.6,15,1,3],lance:[1.7,22,1.6,5]};
 export const AI={facil:[.9,.1],normal:[.5,.3],dificil:[.22,.55]};
 export const fighter=(k,x)=>({k,x,z:0,hp:200,en:50,cd:{},stun:0,block:false,dodge:0,atk:0,combo:0,ct:0,think:0,dom:0});
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
