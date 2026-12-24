@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
-import {KITS,fighter,act,step,think,move,dist} from './combat.js';
+import {KITS,SHOT,fighter,act,step,think,move,dist} from './combat.js';
 import {loadAll,make} from './characters.js';
 import {FX} from './fx.js';
 const $=id=>document.getElementById(id),R=new THREE.WebGLRenderer({antialias:true});
@@ -12,6 +13,8 @@ const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.8,.4,.6);comp.addPas
 const resize=()=>{R.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize=resize;
 const hemi=new THREE.HemisphereLight(0x9bb8ff,0x302028,1.4),sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(8,18,6);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(hemi,sun);
+const warp=new ShaderPass({uniforms:{tDiffuse:{value:null},c:{value:new THREE.Vector2()},s:{value:0},t:{value:0}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:'uniform sampler2D tDiffuse;uniform vec2 c;uniform float s,t;varying vec2 u;void main(){vec2 d=u-c;float l=length(d);gl_FragColor=texture2D(tDiffuse,u+d/(l+.001)*sin(l*70.-t*12.)*s*smoothstep(.28,0.,l));}'});comp.addPass(warp);
 const fx=new FX(scene),arena=new THREE.Group();scene.add(arena);
 let sky,fighters,views,playing=false,time=99,yaw=0,zoom=6,paused=false;
 function buildArena(n){
@@ -34,13 +37,23 @@ function emit(type,a,d){const c=KITS[a.k].color;
  else if(type==='guard'){fx.wave(a.x,a.z,c,1.6);beep(600,.1,'triangle')}
  else if(type==='punch')beep(260,.07,'triangle');
  else if(type==='dodge')fx.burst(a.x,1,a.z,c,25,2);
- else if(type==='pull'){fx.orb(d.x,d.z,c,1.3,.8);beep(90,.6)}
+ else if(type==='cast')beep(a.shot.type==='lance'?60:120,a.shot.t,'sine');
+ else if(type==='launch')beep(a.shot.type==='lance'?1400:700,.35);
+ else if(type==='boom'){const col={orb:0x22e6d0,nova:0xffd23a,lance:0xd8fff0}[a.type],big=a.type==='lance';
+  fx.orb(a.x,a.z,col,big?3.5:a.type==='nova'?2.2:1.4,big?.9:.5);fx.wave(a.x,a.z,col,big?10:5);fx.burst(a.x,a.y,a.z,col,big?300:120,a.type==='orb'?3:9,a.type==='orb');fx.burst(a.x,a.y,a.z,0xffffff,50,7);
+  if(big){fx.wave(a.x,a.z,0x22e6d0,14);fx.wave(a.x,a.z,0xffd23a,7)}fx.shake=big?1.1:.4;beep(big?50:110,big?1.2:.5)}
  else if(type==='burst'){fx.orb(a.x,a.z,c,2.6,.6);fx.wave(a.x,a.z,c);beep(220,.5)}
- else if(type==='beam'){fx.orb(a.x,a.z,c,1.1,1.1,{x:d.x,z:d.z});beep(1200,1)}
  else if(type==='slash'||type==='flurry'){for(let i=0;i<(type==='flurry'?14:3);i++)fx.slash(d.x+Math.random()-.5,d.z+Math.random()-.5,c);beep(900,.2)}
  else if(type==='impact'){fx.wave(a.x,a.z,KITS[d.k].color,4);fx.burst(a.x,1.2,a.z,KITS[d.k].color,90);fx.shake=.5}
- else if(type==='domain'){say('Domínio: '+KITS[a.k].domain[0]);fx.wave(a.x,a.z,c,20);fx.shake=.8;beep(70,2)}}
-function start(training){
+ else if(type==='domain'){say('Domínio: '+KITS[a.k].domain[0]);fx.wave(a.x,a.z,KITS[a.k].domain[1]==='stun'?0x17382d:c,20);fx.shake=.8;beep(70,2)}}
+const shots=[null,null],hp=new THREE.Vector3(),sp=new THREE.Vector3();
+function drawShots(dt){let w=0;fighters.forEach((f,i)=>{const s=f.shot;if(shots[i]&&(!s||shots[i].s!==s)){shots[i].v.remove();shots[i]=null}if(!s)return;
+  const v=(shots[i]??={s,v:fx.projectile(s.type)}).v,k=s.live?1:1-Math.max(0,s.t)/SHOT[s.type][0];
+  if(s.live)sp.set(s.x,s.y,s.z);else{sp.copy(f.hand);if(s.type==='lance')sp.y+=.5}
+  v.set(sp,.2+.8*k,dt,s.live,s.live?Math.atan2(s.vx,s.vz):views[i].root.rotation.y);fx.light.color.set(v.col);fx.light.position.copy(sp);fx.light.intensity=10+30*k;
+  sp.project(cam);if(sp.z<1){warp.uniforms.c.value.set(sp.x*.5+.5,sp.y*.5+.5);w=(s.type==='nova'?.012:.025)*k}});
+ warp.uniforms.s.value=w;warp.uniforms.t.value+=dt}
+function start(training){shots.forEach((s,i)=>{s?.v.remove();shots[i]=null});warp.uniforms.s.value=0;
  const k=+$('char').value;views?.forEach(v=>scene.remove(v.root));buildArena(+$('arena').value);
  fighters=[fighter(k,-4),fighter(1-k,4)];views=fighters.map(f=>{const v=make(f.k,KITS[f.k].color,$('skin').value==='glb');scene.add(v.root);return v});
  fighters.training=training;time=99;yaw=-Math.PI/2;playing=true;paused=false;$('menu').hidden=true;$('hud').hidden=false;
@@ -67,11 +80,15 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];f.moving=Math.hypot(f.x-old[i][0],f.z-old[i][1])>dt;
    v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=Math.atan2(o.x-f.x,o.z-f.z);v.update(dt,f);
    if(f.block)fx.burst(f.x,1.1,f.z,KITS[f.k].color,2,1.2,true);if(f.atk>.4||f.dom>0)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
+   f.hand=v.hand(hp).clone();
    $('hp'+i).style.width=f.hp/2+'%';$('en'+i).style.width=f.en+'%'});
-  const dom=fighters.find(f=>f.dom>0);tint.copy(dom?tint.set(KITS[dom.k].color).multiplyScalar(.15):sky);
+  drawShots(dt);
+  const dom=fighters.find(f=>f.dom>0),glass=dom&&KITS[dom.k].domain[1]==='stun';tint.copy(dom?tint.set(glass?0x010403:KITS[dom.k].color).multiplyScalar(glass?1:.15):sky);
+  hemi.intensity+=((glass?.35:1.4)-hemi.intensity)*.06;
+  if(glass){for(let n=0;n<3;n++)fx.burst((Math.random()-.5)*34,Math.random()*9,(Math.random()-.5)*34,0xc8ffe8,1,.15);if(Math.random()<.25)fx.ray((Math.random()-.5)*24,1+Math.random()*6,(Math.random()-.5)*24)}
   scene.background.lerp(tint,.08);scene.fog.color.copy(scene.background);hemi.color.set(dom?KITS[dom.k].color:0x9bb8ff);
-  if(dom&&Math.random()<.8)fx.burst((Math.random()-.5)*30,Math.random()*8,(Math.random()-.5)*30,KITS[dom.k].color,4,dom.k?5:.5);
-  const zm=dom&&dom.dom>5.5?11:p.pend?4.5:zoom;
+  if(dom&&!glass&&Math.random()<.8)fx.burst((Math.random()-.5)*30,Math.random()*8,(Math.random()-.5)*30,KITS[dom.k].color,4,dom.k?5:.5);
+  const zm=dom&&dom.dom>(glass?3.5:5.5)?11:p.pend||p.shot&&!p.shot.live?4.5:zoom;
   want.set(p.x+Math.sin(yaw)*zm,zm*.5+.5,p.z+Math.cos(yaw)*zm);cam.position.lerp(want,.15);
   cam.position.x+=(Math.random()-.5)*fx.shake;cam.position.y+=(Math.random()-.5)*fx.shake;
   look.set((p.x*2+q.x)/3,1.2,(p.z*2+q.z)/3);cam.lookAt(look);
