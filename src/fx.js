@@ -16,6 +16,21 @@ export class FX{
  add(geo,color,x,y,z,life,fn){const m=new THREE.ShaderMaterial({vertexShader:V,fragmentShader:F,uniforms:{t:{value:0},o:{value:1},c:{value:new THREE.Color(color)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
   const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);this.s.add(o);this.live.push({o,age:0,life,fn});
   this.light.color.set(color);this.light.position.set(x,y+1,z);this.light.intensity=40;return o}
+ mat(c){return new THREE.ShaderMaterial({vertexShader:V,fragmentShader:F,uniforms:{t:{value:0},o:{value:1},c:{value:new THREE.Color(c)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})}
+ projectile(type){const g=new THREE.Group(),part=(geo,c,s)=>{const m=new THREE.Mesh(geo,this.mat(c));m.scale.setScalar(s);g.add(m);return m};
+  const col={orb:0x22e6d0,nova:0xffd23a,lance:0xd8fff0}[type],parts=[];
+  if(type==='orb'){parts.push(part(this.ball,0xeaffff,.18),part(this.ball,col,.4),part(this.ring,col,.65),part(this.ring,0x9ffff0,.8))}
+  else if(type==='nova'){const star=new THREE.IcosahedronGeometry(1,0);parts.push(part(star,0xfff6d0,.22),part(star,col,.48),part(star,0xff9a00,.55))}
+  else{const q=new THREE.OctahedronGeometry(1);for(const[c,w,len]of[[0xffffff,.25,2],[0x22e6d0,.55,2.6],[0xffd23a,.75,1.6]]){const m=part(q,c,1);m.scale.set(w,w,len);parts.push(m)}
+   for(let i=0;i<3;i++){const r=part(this.ring,i%2?0xffd23a:0x22e6d0,1.1-i*.25);r.position.z=-i*.8;parts.push(r)}}
+  const bolts=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(60),3)),new THREE.LineBasicMaterial({color:col,blending:THREE.AdditiveBlending}));g.add(bolts);this.s.add(g);
+  let t=0;return{group:g,col,set:(pos,size,dt,live,dir)=>{t+=dt;g.position.copy(pos);g.scale.setScalar(size);if(dir)g.rotation.y=dir;
+    parts.forEach((m,i)=>{m.material.uniforms.t.value=t;if(m.geometry===this.ring){if(type==='lance')m.rotation.z=t*(4+i);else m.rotation.set(t*3+i,t*5,i)}else if(type!=='lance')m.rotation.set(t*(i+1),t*3,0)});
+    const a=bolts.geometry.attributes.position;for(let i=0;i<20;i++){const r=i%2?1.2:.3;a.setXYZ(i,(Math.random()-.5)*r*2,(Math.random()-.5)*r*2,(Math.random()-.5)*r*2)}a.needsUpdate=true;
+    this.burst(pos.x,pos.y,pos.z,col,live?5:3,live?1.5:size*1.6,!live||type==='orb');if(type==='lance')this.burst(pos.x,pos.y,pos.z,t*20%2<1?0x22e6d0:0xffd23a,4,1)},
+   remove:()=>{this.s.remove(g);parts.forEach(m=>m.material.dispose());bolts.geometry.dispose();bolts.material.dispose()}}}
+ ray(x,y,z){const p=[new THREE.Vector3(x,y,z)];for(let i=0;i<6;i++)p.push(p[i].clone().add(new THREE.Vector3(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1)));
+  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0xd8fff0,transparent:true}));this.s.add(l);setTimeout(()=>{this.s.remove(l);l.geometry.dispose();l.material.dispose()},120)}
  orb(x,z,c,size,life,to){this.add(this.ball,c,x,1.2,z,life,(o,k)=>{o.scale.setScalar(size*Math.min(1,k*3));o.rotation.y+=.1;
   if(to&&k>.5){o.position.x=x+(to.x-x)*(k-.5)*2;o.position.z=z+(to.z-z)*(k-.5)*2}
   this.burst(o.position.x,1.2,o.position.z,c,3,size*2,true)})}
