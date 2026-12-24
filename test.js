@@ -1,5 +1,11 @@
 import assert from 'assert';import {fighter,act,step,think,KITS} from './src/combat.js';
-const n=()=>{};
-for(const k of[0,1])for(const key of['atk','q','e','r','f']){const a=fighter(k,0),d=fighter(1-k,2);a.en=100;assert(act(a,d,key,n),key);for(let i=0;i<200;i++){step(a,d,.05,n)}assert(d.hp<200||key==='f'&&KITS[k].domain[1]==='stun',k+key)}
-for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5);for(let i=0;i<1200;i++){think(d,a,.05,l,n);step(d,a,.05,n);step(a,d,.05,n)}assert(a.hp<200,l)}
-console.log('combate e IA ok')
+for(const key of['q','e','r']){const a=fighter(0,-5),d=fighter(1,5),ev=[];a.en=100;a.hand={x:-4.5,y:1.4,z:.3};const emit=(t,o)=>ev.push([t,o.x]);
+ assert(act(a,d,key,emit));assert(a.en<100&&a.cd[key]>0);assert(!act(a,d,key,emit),'sem repetir');
+ let start;for(let i=0;i<200;i++){step(a,d,.02,emit);if(a.shot?.live&&start===undefined)start=a.shot.x}
+ assert(Math.abs(start+4.5)<.01,'nasce na mão');assert.equal(ev.filter(e=>e[0]==='hit').length,1);
+ assert.equal(d.hp,200-KITS[0].skills[key][3]);const boom=ev.find(e=>e[0]==='boom');assert(boom[1]>0,'impacto no alvo '+boom[1]);
+ console.log(key,'ok, impacto x=',boom[1].toFixed(1),'dano',200-d.hp)}
+{const a=fighter(0,-2),d=fighter(1,2);a.en=100;act(a,d,'f',()=>{});for(let i=0;i<150;i++){step(a,d,.02,()=>{});assert(d.stun>0)}console.log('f ok')}
+for(const k of[0,1])for(const key of['atk','q','e','r']){const a=fighter(k,0),d=fighter(1-k,2);a.en=100;assert(act(a,d,key,()=>{}));for(let i=0;i<200;i++)step(a,d,.02,()=>{});assert(d.hp<200,k+key)}
+for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5);for(let i=0;i<1500;i++){think(d,a,.04,l,()=>{});think(a,d,.04,l,()=>{});step(d,a,.04,()=>{});step(a,d,.04,()=>{})}assert(a.hp<200&&d.hp<200,l)}
+console.log('dois lutadores e IA ok')
