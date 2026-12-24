@@ -20,10 +20,10 @@ export function make(k,color,useGlb){
  const find=n=>g&&g.animations.find(a=>a.name.toLowerCase()===c.clips[n].toLowerCase());
  let rigged=!g;if(g)g.scene.traverse(m=>{if(m.isBone&&/mixamorig/.test(m.name))rigged=true});
  for(const n of['idle','run','attack','hit']){const clip=find(n)||(rigged&&base[n==='hit'?'hit':'attack']);if(clip)A[n]=mixer.clipAction(clip.clone())}
- let cur,t=0;
- return{root,update(dt,st){t+=dt;
+ let cur,t=0,bone;obj.traverse(m=>{if(!bone&&m.isBone&&/RightHand$/.test(m.name))bone=m});
+ return{root,hand(v){root.updateMatrixWorld(true);return bone?bone.getWorldPosition(v):root.localToWorld(v.set(-.35,1.25,.55))},update(dt,st){t+=dt;
   const n=st.stun>0?'hit':st.atk>0?'attack':st.moving?'run':'idle',a=A[n];
-  if(a&&n!==cur){mixer.stopAllAction();a.reset().play();a.timeScale=n==='attack'?2.2:n==='idle'?.25:1;cur=n}
+  if(a&&n!==cur){mixer.stopAllAction();a.reset().play();a.timeScale=n==='attack'?(st.shot?.6:2.2):n==='idle'?.25:1;cur=n}
   mixer.update(dt);
   // movimento procedural (modelos sem rig e passada)
   obj.rotation.x=st.hp<=0?-1.5:st.stun>0?-.25:st.atk>0&&!A.attack?.35:st.moving?.12:0;
