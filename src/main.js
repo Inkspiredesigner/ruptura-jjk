@@ -1,0 +1,84 @@
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {KITS,fighter,act,step,think,move,dist} from './combat.js';
+import {loadAll,make} from './characters.js';
+import {FX} from './fx.js';
+const $=id=>document.getElementById(id),R=new THREE.WebGLRenderer({antialias:true});
+document.body.prepend(R.domElement);R.shadowMap.enabled=true;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,1,.1,300),comp=new EffectComposer(R);
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.8,.4,.6);comp.addPass(new RenderPass(scene,cam));comp.addPass(bloom);
+const resize=()=>{R.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize=resize;
+const hemi=new THREE.HemisphereLight(0x9bb8ff,0x302028,1.4),sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(8,18,6);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(hemi,sun);
+const fx=new FX(scene),arena=new THREE.Group();scene.add(arena);
+let sky,fighters,views,playing=false,time=99,yaw=0,zoom=6,paused=false;
+function buildArena(n){
+ arena.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});arena.clear();
+ sky=new THREE.Color(n?0x0b2420:0x241a3a);scene.background=sky.clone();scene.fog=new THREE.Fog(sky.clone(),25,80);
+ const add=(g,c,x,y,z,e=0)=>{const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:c,emissive:e,roughness:.9}));m.position.set(x,y,z);m.receiveShadow=m.castShadow=true;arena.add(m);return m};
+ add(new THREE.CylinderGeometry(19,19,1,64),n?0x1d2b27:0x34343c,0,-.5,0);
+ add(new THREE.TorusGeometry(19,.12,6,96),0,0,.05,0,n?0x2fae7a:0xb04a6a).rotation.x=Math.PI/2;
+ for(let i=0;i<40;i++){const a=i/40*6.283,r=22+Math.random()*10,h=3+Math.random()*12;
+  const b=add(n?new THREE.ConeGeometry(.8+Math.random(),h,5):new THREE.BoxGeometry(3,h,3),n?0x24453b:0x2b2a38,Math.cos(a)*r,h/2-1,Math.sin(a)*r);
+  b.rotation.set((Math.random()-.5)*.25,a,(Math.random()-.5)*.25);
+  if(!n)for(let y=1;y<h-1;y+=2)if(Math.random()<.4){const w=add(new THREE.BoxGeometry(.5,.6,3.05),0,0,0,0,0xffc56b);w.position.set(0,y-h/2,0);b.add(w)}}
+ for(let i=0;i<60;i++){const a=Math.random()*6.283,r=14+Math.random()*5;add(new THREE.DodecahedronGeometry(.1+Math.random()*.35),0x55505a,Math.cos(a)*r,.1,Math.sin(a)*r)}
+ add(new THREE.SphereGeometry(4,32,16),0,-30,28,-60,n?0x9fffe0:0xffb0a0)}
+let ac;function beep(f,d=.15,type='sawtooth'){const v=+$('vol').value;if(!v)return;ac??=new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+ o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f/4,t+d);g.gain.setValueAtTime(v*.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}
+const say=m=>{$('msg').textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',2500)};
+function emit(type,a,d){const c=KITS[a.k].color;
+ if(type==='hit'){fx.burst(a.x,1.3,a.z,0xffffff,35,4);fx.shake=.2;beep(150,.12,'square')}
+ else if(type==='guard'){fx.wave(a.x,a.z,c,1.6);beep(600,.1,'triangle')}
+ else if(type==='punch')beep(260,.07,'triangle');
+ else if(type==='dodge')fx.burst(a.x,1,a.z,c,25,2);
+ else if(type==='pull'){fx.orb(d.x,d.z,c,1.3,.8);beep(90,.6)}
+ else if(type==='burst'){fx.orb(a.x,a.z,c,2.6,.6);fx.wave(a.x,a.z,c);beep(220,.5)}
+ else if(type==='beam'){fx.orb(a.x,a.z,c,1.1,1.1,{x:d.x,z:d.z});beep(1200,1)}
+ else if(type==='slash'||type==='flurry'){for(let i=0;i<(type==='flurry'?14:3);i++)fx.slash(d.x+Math.random()-.5,d.z+Math.random()-.5,c);beep(900,.2)}
+ else if(type==='impact'){fx.wave(a.x,a.z,KITS[d.k].color,4);fx.burst(a.x,1.2,a.z,KITS[d.k].color,90);fx.shake=.5}
+ else if(type==='domain'){say('Domínio: '+KITS[a.k].domain[0]);fx.wave(a.x,a.z,c,20);fx.shake=.8;beep(70,2)}}
+function start(training){
+ const k=+$('char').value;views?.forEach(v=>scene.remove(v.root));buildArena(+$('arena').value);
+ fighters=[fighter(k,-4),fighter(1-k,4)];views=fighters.map(f=>{const v=make(f.k,KITS[f.k].color,$('skin').value==='glb');scene.add(v.root);return v});
+ fighters.training=training;time=99;yaw=-Math.PI/2;playing=true;paused=false;$('menu').hidden=true;$('hud').hidden=false;
+ ['n0','n1'].forEach((id,i)=>$(id).textContent=KITS[fighters[i].k].name);say(training?'Treinamento':'Lute!')}
+function end(t){playing=false;$('menu').hidden=false;$('hud').hidden=true;$('result').textContent=t;document.exitPointerLock?.()}
+const keys={};
+onkeydown=e=>{keys[e.code]=true;if(!playing)return;if(e.code==='KeyP')paused=!paused,say(paused?'Pausado':'');if(e.code==='KeyM')return end('');
+ const k={Space:'dodge',KeyQ:'q',KeyE:'e',KeyR:'r',KeyF:'f'}[e.code];if(k&&!paused){e.preventDefault();act(...fighters,k,emit)}};
+onkeyup=e=>keys[e.code]=false;
+R.domElement.onmousedown=e=>{if(!playing)return;if(!document.pointerLockElement)R.domElement.requestPointerLock?.();if(e.button===0&&!paused)act(...fighters,'atk',emit);if(e.button===2)keys.guard=true};
+onmouseup=e=>{if(e.button===2)keys.guard=false};oncontextmenu=e=>e.preventDefault();
+onmousemove=e=>{if(document.pointerLockElement)yaw-=e.movementX*.003};onwheel=e=>zoom=Math.min(11,Math.max(4,zoom+e.deltaY*.005));
+$('play').onclick=()=>start(false);$('train').onclick=()=>start(true);
+document.querySelectorAll('#menu button,#menu select').forEach(b=>b.addEventListener('click',()=>beep(500,.08,'sine')));
+$('quality').onchange=e=>{const hi=e.target.value==='alta';bloom.enabled=hi;R.shadowMap.enabled=hi;sun.castShadow=hi;R.setPixelRatio(hi?Math.min(devicePixelRatio,1.5):.75);resize()};
+const clock=new THREE.Clock(),look=new THREE.Vector3(),want=new THREE.Vector3(),tint=new THREE.Color();
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);if(paused)return;
+ if(playing){const[p,q]=fighters,old=fighters.map(f=>[f.x,f.z]);
+  p.block=!!keys.guard&&p.stun<=0;
+  const fwd=!!keys.KeyW-!!keys.KeyS,side=!!keys.KeyD-!!keys.KeyA,s=Math.sin(yaw),c=Math.cos(yaw);
+  if(fwd||side)move(p,-s*fwd+c*side,-c*fwd-s*side,dt);
+  if(fighters.training){p.en=100;q.hp=Math.max(q.hp,50)}else{think(q,p,dt,$('diff').value,emit);time-=dt}
+  step(p,q,dt,emit);step(q,p,dt,emit);
+  fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];f.moving=Math.hypot(f.x-old[i][0],f.z-old[i][1])>dt;
+   v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=Math.atan2(o.x-f.x,o.z-f.z);v.update(dt,f);
+   if(f.block)fx.burst(f.x,1.1,f.z,KITS[f.k].color,2,1.2,true);if(f.atk>.4||f.dom>0)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
+   $('hp'+i).style.width=f.hp/2+'%';$('en'+i).style.width=f.en+'%'});
+  const dom=fighters.find(f=>f.dom>0);tint.copy(dom?tint.set(KITS[dom.k].color).multiplyScalar(.15):sky);
+  scene.background.lerp(tint,.08);scene.fog.color.copy(scene.background);hemi.color.set(dom?KITS[dom.k].color:0x9bb8ff);
+  if(dom&&Math.random()<.8)fx.burst((Math.random()-.5)*30,Math.random()*8,(Math.random()-.5)*30,KITS[dom.k].color,4,dom.k?5:.5);
+  const zm=dom&&dom.dom>5.5?11:p.pend?4.5:zoom;
+  want.set(p.x+Math.sin(yaw)*zm,zm*.5+.5,p.z+Math.cos(yaw)*zm);cam.position.lerp(want,.15);
+  cam.position.x+=(Math.random()-.5)*fx.shake;cam.position.y+=(Math.random()-.5)*fx.shake;
+  look.set((p.x*2+q.x)/3,1.2,(p.z*2+q.z)/3);cam.lookAt(look);
+  $('time').textContent=fighters.training?'∞':Math.ceil(time);$('combo').textContent=p.combo>1&&p.ct>0?p.combo+' golpes':'';
+  $('skills').textContent=['q','e','r'].map(k=>{const[n,cost]=KITS[p.k].skills[k],cd=p.cd[k];return `${k.toUpperCase()} ${n} ${cd>0?cd.toFixed(1)+'s':p.en<cost?'sem energia':'pronta'}`}).join('   |   ')+`   |   F domínio ${p.en>=100?'pronto':Math.floor(p.en)+'%'}`;
+  if(!fighters.training&&(p.hp<=0||q.hp<=0||time<=0))end(p.hp===q.hp?'Empate':p.hp>q.hp?'Vitória!':'Derrota')
+ }else{const t=clock.elapsedTime;cam.position.set(Math.sin(t*.1)*14,6,Math.cos(t*.1)*14);cam.lookAt(0,1,0);if(Math.random()<.3)fx.burst((Math.random()-.5)*16,Math.random()*4,(Math.random()-.5)*16,KITS[Math.random()<.5?0:1].color,3,.6)}
+ fx.update(dt);bloom.enabled?comp.render():R.render(scene,cam)}
+resize();buildArena(0);loop();
+loadAll(say).then(()=>{$('play').disabled=$('train').disabled=false;$('result').textContent=''}).catch(e=>$('result').textContent='Falha ao carregar animações: '+e.message);
