@@ -31,6 +31,7 @@ function buildArena(n){
  add(new THREE.SphereGeometry(4,32,16),0,-30,28,-60,n?0x9fffe0:0xffb0a0)}
 let ac;function beep(f,d=.15,type='sawtooth'){const v=+$('vol').value;if(!v)return;ac??=new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f/4,t+d);g.gain.setValueAtTime(v*.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const say=m=>{$('msg').textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',2500)};
 function emit(type,a,d){const c=KITS[a.k].color;
  if(type==='hit'){fx.burst(a.x,1.3,a.z,0xffffff,35,4);fx.shake=.2;beep(150,.12,'square')}
@@ -39,13 +40,15 @@ function emit(type,a,d){const c=KITS[a.k].color;
  else if(type==='dodge')fx.burst(a.x,1,a.z,c,25,2);
  else if(type==='cast')beep(a.shot.type==='lance'?60:120,a.shot.t,'sine');
  else if(type==='launch')beep(a.shot.type==='lance'?1400:700,.35);
- else if(type==='boom'){const col={orb:0x22e6d0,nova:0xffd23a,lance:0xd8fff0}[a.type],big=a.type==='lance';
-  fx.orb(a.x,a.z,col,big?3.5:a.type==='nova'?2.2:1.4,big?.9:.5);fx.wave(a.x,a.z,col,big?10:5);fx.burst(a.x,a.y,a.z,col,big?300:120,a.type==='orb'?3:9,a.type==='orb');fx.burst(a.x,a.y,a.z,0xffffff,50,7);
-  if(big){fx.wave(a.x,a.z,0x22e6d0,14);fx.wave(a.x,a.z,0xffd23a,7)}fx.shake=big?1.1:.4;beep(big?50:110,big?1.2:.5)}
- else if(type==='burst'){fx.orb(a.x,a.z,c,2.6,.6);fx.wave(a.x,a.z,c);beep(220,.5)}
- else if(type==='slash'||type==='flurry'){for(let i=0;i<(type==='flurry'?14:3);i++)fx.slash(d.x+Math.random()-.5,d.z+Math.random()-.5,c);beep(900,.2)}
- else if(type==='impact'){fx.wave(a.x,a.z,KITS[d.k].color,4);fx.burst(a.x,1.2,a.z,KITS[d.k].color,90);fx.shake=.5}
- else if(type==='domain'){say('Domínio: '+KITS[a.k].domain[0]);fx.wave(a.x,a.z,KITS[a.k].domain[1]==='stun'?0x17382d:c,20);fx.shake=.8;beep(70,2)}}
+ else if(type==='boom'){const col={orb:0x1e5bff,nova:0xff1a2a,lance:0x9b30ff,ember:0xff7a12}[a.type],big=a.type==='lance';
+  if(a.type==='ember'){fx.pillar(a.x,a.z,col);fx.wave(a.x,a.z,col,4);fx.burst(a.x,a.y,a.z,0xffd080,140,8);fx.shake=.6;beep(80,.7);return}
+  fx.orb(a.x,a.z,col,big?2.6:a.type==='nova'?1.8:1.3,big?.9:.5);fx.wave(a.x,a.z,col,big?10:5);fx.burst(a.x,a.y,a.z,col,big?300:120,a.type==='orb'?3:9,a.type==='orb');fx.burst(a.x,a.y,a.z,0xffffff,50,7);
+  if(big){fx.wave(a.x,a.z,0x3a6bff,9);fx.wave(a.x,a.z,0x9b30ff,6)}fx.shake=big?1.1:.4;beep(big?50:110,big?1.2:.5)}
+ else if(type==='slash'){const to=V(d.x,1.2,d.z),from=a.hand||V(a.x,1.3,a.z);
+  if(a.pend?.type==='slash'){fx.wave(a.x,a.z,c,1.4);for(const o of[-.5,0,.5])fx.blade(from,to.clone().setY(1.2+o),.34,o?.55:.95,o?0x58d68a:c,o*2)}else fx.blade(V(d.x+Math.random()*4-2,3,d.z+Math.random()*4-2),to,.22,.7,c,Math.random()*6);beep(900,.2)}
+ else if(type==='flurry'){for(let i=0;i<8;i++){const g=i*.785;fx.blade(V(a.x+Math.cos(g)*1.6,.6+i%3*.7,a.z+Math.sin(g)*1.6),V(d.x,1.2,d.z),.35+i*.11,.6,i%2?0x58d68a:c,g)}fx.wave(a.x,a.z,c,2.5);beep(300,.8)}
+ else if(type==='impact'){const g=Math.random()*6;for(const o of[0,1.6])fx.blade(V(a.x+Math.cos(g+o)*2,2.4,a.z+Math.sin(g+o)*2),V(a.x,1,a.z),.14,.9,o?0x58d68a:0xffa21f,g+o);fx.debris(a.x,1.2,a.z,0xffa21f,4);fx.wave(a.x,a.z,0xffa21f,2);fx.burst(a.x,1.2,a.z,0xfff0c0,25,5);fx.shake=.35;beep(500,.12)}
+ else if(type==='domain'){say('Domínio: '+KITS[a.k].domain[0]);if(a.k){fx.eclipse(a.x,a.z,7);fx.pillar(a.x,a.z,c);fx.wave(a.x,a.z,0x6a3305,12)}else{fx.black(a.x,a.z,20);fx.black(a.x,a.z,12);fx.wave(a.x,a.z,0x555555,7)}fx.shake=.8;beep(70,2)}}
 const shots=[null,null],hp=new THREE.Vector3(),sp=new THREE.Vector3();
 function drawShots(dt){let w=0;fighters.forEach((f,i)=>{const s=f.shot;if(shots[i]&&(!s||shots[i].s!==s)){shots[i].v.remove();shots[i]=null}if(!s)return;
   const v=(shots[i]??={s,v:fx.projectile(s.type)}).v,k=s.live?1:1-Math.max(0,s.t)/SHOT[s.type][0];
@@ -81,12 +84,15 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
    v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=Math.atan2(o.x-f.x,o.z-f.z);v.update(dt,f);
    if(f.block)fx.burst(f.x,1.1,f.z,KITS[f.k].color,2,1.2,true);if(f.atk>.4||f.dom>0)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
    f.hand=v.hand(hp).clone();
+   if(f.k&&f.atk>.25)fx.burst(f.hand.x,f.hand.y,f.hand.z,i%2?0xffa21f:0x58d68a,4,1,true);
    $('hp'+i).style.width=f.hp/2+'%';$('en'+i).style.width=f.en+'%'});
   drawShots(dt);
-  const dom=fighters.find(f=>f.dom>0),glass=dom&&KITS[dom.k].domain[1]==='stun';tint.copy(dom?tint.set(glass?0x010403:KITS[dom.k].color).multiplyScalar(glass?1:.15):sky);
+  const dom=fighters.find(f=>f.dom>0),glass=dom&&KITS[dom.k].domain[1]==='stun';tint.copy(dom?tint.set(glass?0x020203:KITS[dom.k].color).multiplyScalar(glass?1:.15):sky);
   hemi.intensity+=((glass?.35:1.4)-hemi.intensity)*.06;
-  if(glass){for(let n=0;n<3;n++)fx.burst((Math.random()-.5)*34,Math.random()*9,(Math.random()-.5)*34,0xc8ffe8,1,.15);if(Math.random()<.25)fx.ray((Math.random()-.5)*24,1+Math.random()*6,(Math.random()-.5)*24)}
-  scene.background.lerp(tint,.08);scene.fog.color.copy(scene.background);hemi.color.set(dom?KITS[dom.k].color:0x9bb8ff);
+  if(glass){for(let n=0;n<3;n++)fx.burst((Math.random()-.5)*34,Math.random()*9,(Math.random()-.5)*34,0xffffff,1,.15);if(Math.random()<.25)fx.ray((Math.random()-.5)*24,1+Math.random()*6,(Math.random()-.5)*24)}
+  scene.background.lerp(tint,.08);scene.fog.color.copy(scene.background);hemi.color.set(dom?(glass?0xffffff:KITS[dom.k].color):0x9bb8ff);
+  if(glass&&Math.random()<.04)fx.black(views[1].root.position.x,views[1].root.position.z,9);
+  if(dom&&!glass&&Math.random()<.12){const x=(Math.random()-.5)*20,z=(Math.random()-.5)*20;fx.burst(x,.2,z,0xff8a14,25,2)}
   if(dom&&!glass&&Math.random()<.8)fx.burst((Math.random()-.5)*30,Math.random()*8,(Math.random()-.5)*30,KITS[dom.k].color,4,dom.k?5:.5);
   const zm=dom&&dom.dom>(glass?3.5:5.5)?11:p.pend||p.shot&&!p.shot.live?4.5:zoom;
   want.set(p.x+Math.sin(yaw)*zm,zm*.5+.5,p.z+Math.cos(yaw)*zm);cam.position.lerp(want,.15);
