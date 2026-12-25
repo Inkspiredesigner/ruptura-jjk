@@ -7,8 +7,9 @@ void main(){float e=N(p*4.+t*3.)*.65+N(p*11.-t*5.)*.35,r=1.-abs(normalize(n).z);
 export class FX{
  constructor(scene){this.s=scene;this.live=[];this.i=0;this.shake=0;const N=this.N=1500;
   this.pos=new Float32Array(N*3).fill(-99);this.col=new Float32Array(N*3);this.vel=new Float32Array(N*3);
+  const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'#fff');gr.addColorStop(.35,'#fff9');gr.addColorStop(1,'#fff0');x.fillStyle=gr;x.fillRect(0,0,64,64);this.dot=new THREE.CanvasTexture(cv);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(this.pos,3));g.setAttribute('color',new THREE.BufferAttribute(this.col,3));
-  this.pts=new THREE.Points(g,new THREE.PointsMaterial({size:.11,vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));this.pts.frustumCulled=false;scene.add(this.pts);
+  this.pts=new THREE.Points(g,new THREE.PointsMaterial({size:.16,map:this.dot,vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));this.pts.frustumCulled=false;scene.add(this.pts);
   this.ball=new THREE.IcosahedronGeometry(1,5);this.ring=new THREE.TorusGeometry(1,.04,6,64);this.arc=new THREE.TorusGeometry(1,.035,4,32,2.2);
   const sh=new THREE.Shape();sh.absarc(0,0,1,-1.3,1.3,false);sh.quadraticCurveTo(.45,0,Math.cos(-1.3),Math.sin(-1.3));
   this.crescent=new THREE.ExtrudeGeometry(sh,{depth:.08,bevelEnabled:false});this.shard=new THREE.OctahedronGeometry(1);this.cone=new THREE.ConeGeometry(1,1,9,4,true);this.disc=new THREE.CircleGeometry(1,40);this.dark=new THREE.MeshBasicMaterial({color:0x0a0503,side:THREE.DoubleSide});
@@ -28,11 +29,14 @@ export class FX{
   else{const q=new THREE.OctahedronGeometry(1);for(const[c,w,len]of[[0xffffff,.25,2],[0x9b30ff,.55,2.6],[0x3a6bff,.75,1.6]]){const m=part(q,c,1);m.scale.set(w,w,len);parts.push(m)}
    for(let i=0;i<3;i++){const r=part(this.ring,i%2?0x9b30ff:0x3a6bff,1.1-i*.25);r.position.z=-i*.8;parts.push(r)}}
   const bolts=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(60),3)),new THREE.LineBasicMaterial({color:col,blending:THREE.AdditiveBlending}));g.add(bolts);this.s.add(g);
+  const round=type==='orb'||type==='nova';let shell,halo;if(round){bolts.visible=type==='nova';const v=[];for(let i=0;i<90;i++)v.push(...new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).setLength(.75+Math.random()*.35).toArray());
+   shell=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)),new THREE.PointsMaterial({size:.12,map:this.dot,color:col,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+   halo=new THREE.Sprite(new THREE.SpriteMaterial({map:this.dot,color:col,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));halo.scale.setScalar(2.8);g.add(shell,halo)}
   let t=0;return{group:g,col,set:(pos,size,dt,live,dir)=>{t+=dt;g.position.copy(pos);g.scale.setScalar(size);if(dir)g.rotation.y=dir;
     parts.forEach((m,i)=>{m.material.uniforms.t.value=t;if(m.geometry===this.ring){if(type==='lance')m.rotation.z=t*(4+i);else m.rotation.set(t*3+i,t*5,i)}else if(type!=='lance')m.rotation.set(t*(i+1),t*3,0)});
     const a=bolts.geometry.attributes.position;for(let i=0;i<20;i++){const r=i%2?1.2:.3;a.setXYZ(i,(Math.random()-.5)*r*2,(Math.random()-.5)*r*2,(Math.random()-.5)*r*2)}a.needsUpdate=true;
-    this.burst(pos.x,pos.y,pos.z,col,live?5:3,live?1.5:size*1.6,!live||type==='orb');if(type==='lance')this.burst(pos.x,pos.y,pos.z,t*20%2<1?0x3a6bff:0x9b30ff,4,1)},
-   remove:()=>{this.s.remove(g);parts.forEach(m=>m.material.dispose());bolts.geometry.dispose();bolts.material.dispose()}}}
+    if(shell){shell.rotation.set(t*2,t*4,0);shell.material.size=.14*size;halo.scale.setScalar(size*(2.8+Math.sin(t*14)*.25))}else this.burst(pos.x,pos.y,pos.z,col,live?5:3,live?1.5:size*1.6,!live||type==='orb');if(type==='lance')this.burst(pos.x,pos.y,pos.z,t*20%2<1?0x3a6bff:0x9b30ff,4,1)},
+   remove:()=>{this.s.remove(g);if(shell){shell.geometry.dispose();shell.material.dispose();halo.material.dispose()}parts.forEach(m=>m.material.dispose());bolts.geometry.dispose();bolts.material.dispose()}}}
  blade(from,to,life,size,c,spin=0){if(this.live.length>70)return;const a=from.clone(),m=this.add(this.crescent,c,a.x,a.y,a.z,life,(o,k)=>{o.position.lerpVectors(a,to,k*k);o.rotation.z=spin+k*9;o.scale.setScalar(size*(.6+k*.6));this.burst(o.position.x,o.position.y,o.position.z,c,2,.8)});
   m.rotation.set(Math.random()-.5,Math.atan2(to.x-a.x,to.z-a.z),spin);const d=new THREE.Mesh(this.crescent,this.white);d.scale.setScalar(.82);m.add(d)}
  debris(x,y,z,c,n=10){while(n--){const v=new THREE.Vector3(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(5),m=this.add(this.shard,c,x,y,z,.7,(o,k)=>{o.position.set(x+v.x*k,Math.max(.1,y+v.y*k*1.5-4*k*k),z+v.z*k);o.rotation.x=k*9;o.scale.setScalar(.22*(1-k*.5))})}}
@@ -40,6 +44,9 @@ export class FX{
  black(x,z,max){const m=new THREE.Mesh(this.ring,new THREE.MeshBasicMaterial({color:0x000000,transparent:true}));m.rotation.x=Math.PI/2;m.position.set(x,.3,z);this.s.add(m);this.live.push({o:m,age:0,life:1.1,fn:(o,k)=>{o.scale.setScalar(.2+max*k);o.material.opacity=1-k}})}
  eclipse(x,z,life){const g=this.add(this.ring,0xff8a14,x,7,z-9,life,(o,k)=>{o.scale.setScalar(2.6*Math.min(1,k*6));o.rotation.z=k*3});const d=new THREE.Mesh(this.disc,this.dark);g.add(d);
   for(let i=0;i<8;i++){const a=i/8*6.283,r=this.add(this.shard,i%2?0xff8a14:0xffffff,x,0,z,life,(o,k)=>{const q=a+k*5;o.position.set(x+Math.cos(q)*5,1.5+Math.sin(q*3),z+Math.sin(q)*5);o.scale.set(.15,1.2*Math.min(1,k*6),.15)})}}
+ glow(x,y,z,c,size,life,sx=1){if(this.live.length>70)return;const m=new THREE.Sprite(new THREE.SpriteMaterial({map:this.dot,color:c,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));m.position.set(x,y,z);this.s.add(m);this.live.push({o:m,age:0,life,fn:(o,k)=>{o.scale.set(size*sx*(.4+k),size*(.4+k),1);o.material.opacity=1-k}})}
+ sparks(x,y,z,c){for(let i=0;i<9;i++){const v=new THREE.Vector3(Math.random()-.5,Math.random()-.4,Math.random()-.5).normalize(),l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([v.clone().multiplyScalar(.15),v.clone().multiplyScalar(.6)]),new THREE.LineBasicMaterial({color:c,transparent:true,blending:THREE.AdditiveBlending}));l.position.set(x,y,z);this.s.add(l);this.live.push({o:l,age:0,life:.18,fn:(o,k)=>{o.scale.setScalar(.5+k*2);o.material.opacity=1-k}})}}
+ shield(x,z,c,yaw){const m=this.add(this.ring,c,x,1.15,z,.28,(o,k)=>o.scale.setScalar(.75+k*.5));m.rotation.y=yaw}
  ray(x,y,z){const p=[new THREE.Vector3(x,y,z)];for(let i=0;i<6;i++)p.push(p[i].clone().add(new THREE.Vector3(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1)));
   const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0xffffff,transparent:true}));this.s.add(l);setTimeout(()=>{this.s.remove(l);l.geometry.dispose();l.material.dispose()},120)}
  orb(x,z,c,size,life,to){this.add(this.ball,c,x,1.2,z,life,(o,k)=>{o.scale.setScalar(size*Math.min(1,k*3));o.rotation.y+=.1;
@@ -48,7 +55,7 @@ export class FX{
  wave(x,z,c,max=6){const r=this.add(this.ring,c,x,.2,z,.5,(o,k)=>o.scale.setScalar(.2+max*k));r.rotation.x=Math.PI/2}
  slash(x,z,c){const m=this.add(this.arc,c,x,.6+Math.random()*1.4,z,.25,(o,k)=>o.scale.setScalar(.6+k*1.6));m.rotation.set(Math.random()*3,Math.random()*3,Math.random()*6);this.burst(x,1.2,z,c,12,4)}
  update(dt){for(let i=this.live.length;i--;){const e=this.live[i];e.age+=dt;const k=e.age/e.life;
-   if(k>=1){this.s.remove(e.o);e.o.material.dispose();this.live.splice(i,1);continue}
+   if(k>=1){this.s.remove(e.o);e.o.material.dispose();if(e.o.isLine)e.o.geometry.dispose();this.live.splice(i,1);continue}
    const u=e.o.material.uniforms;if(u){u.t.value=e.age;u.o.value=(1-k*k)*.8}e.fn(e.o,k)}
   for(let j=0;j<this.N*3;j++){this.pos[j]+=this.vel[j]*dt;this.vel[j]*=.94}
   for(let j=1;j<this.N*3;j+=3)this.pos[j]-=dt*.8;
