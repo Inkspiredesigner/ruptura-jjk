@@ -10,4 +10,7 @@ for(const k of[0,1])for(const key of['atk','q','e','r']){const a=fighter(k,0),d=
 for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5);for(let i=0;i<1500;i++){think(d,a,.04,l,()=>{});think(a,d,.04,l,()=>{});step(d,a,.04,()=>{});step(a,d,.04,()=>{})}assert(a.hp<200&&d.hp<200,l)}
 {const a=fighter(1,-5),d=fighter(0,5),ev=[];a.en=100;a.hand={x:-4.5,y:1.3,z:0};const emit=(t,o)=>ev.push([t,o.x]);assert(act(a,d,'e',emit));let x;for(let i=0;i<200;i++){step(a,d,.02,emit);if(a.shot?.live&&x===undefined)x=a.shot.x}
  assert(Math.abs(x+4.5)<.01);assert.equal(d.hp,182);assert.equal(ev.filter(e=>e[0]==='hit').length,1);assert(ev.find(e=>e[0]==='boom')[1]>3);console.log('brasa ok')}
+{const {turn}=await import('./src/facing.js');const f={x:0,z:0,moving:true,atk:0,stun:0,dodge:0},o={x:0,z:5};
+ for(const[x,z]of[[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,-1]]){let r=.1;const first=turn(r,f,o,x,z,.016);assert(Math.abs(first-r)<.7,'suave');for(let i=0;i<90;i++)r=turn(r,f,o,x,z,.016);assert(Math.cos(r-Math.atan2(x,z))>.999)}
+ let r=3;for(let i=0;i<90;i++)r=turn(r,{...f,atk:.5},o,1,0,.016);assert(Math.cos(r)>.999,'mira no ataque');console.log('orientação ok')}
 console.log('dois lutadores e IA ok')
