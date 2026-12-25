@@ -5,7 +5,7 @@ for(const key of['q','e','r']){const a=fighter(0,-5),d=fighter(1,5),ev=[];a.en=1
  assert(Math.abs(start+4.5)<.01,'nasce na mão');assert.equal(ev.filter(e=>e[0]==='hit').length,1);
  assert.equal(d.hp,200-KITS[0].skills[key][3]);const boom=ev.find(e=>e[0]==='boom');assert(boom[1]>0,'impacto no alvo '+boom[1]);
  console.log(key,'ok, impacto x=',boom[1].toFixed(1),'dano',200-d.hp)}
-{const a=fighter(0,-2),d=fighter(1,2);a.en=100;act(a,d,'f',()=>{});for(let i=0;i<150;i++){step(a,d,.02,()=>{});assert(d.stun>0)}console.log('f ok')}
+{const a=fighter(0,-2),d=fighter(1,2);a.en=100;act(a,d,'f',()=>{});assert(a.seq&&!a.dom&&!act(a,d,'dodge',()=>{}));for(let i=0;i<76;i++)step(a,d,.02,()=>{});assert(a.dom>0);for(let i=0;i<150;i++){step(a,d,.02,()=>{});assert(d.stun>0)}console.log('f ok')}
 for(const k of[0,1])for(const key of['atk','q','e','r']){const a=fighter(k,0),d=fighter(1-k,2);a.en=100;assert(act(a,d,key,()=>{}));for(let i=0;i<200;i++)step(a,d,.02,()=>{});assert(d.hp<200,k+key)}
 for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5);for(let i=0;i<1500;i++){think(d,a,.04,l,()=>{});think(a,d,.04,l,()=>{});step(d,a,.04,()=>{});step(a,d,.04,()=>{})}assert(a.hp<200&&d.hp<200,l)}
 {const a=fighter(1,-5),d=fighter(0,5),ev=[];a.en=100;a.hand={x:-4.5,y:1.3,z:0};const emit=(t,o)=>ev.push([t,o.x]);assert(act(a,d,'e',emit));let x;for(let i=0;i<200;i++){step(a,d,.02,emit);if(a.shot?.live&&x===undefined)x=a.shot.x}
@@ -13,4 +13,6 @@ for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5)
 {const {turn}=await import('./src/facing.js');const f={x:0,z:0,moving:true,atk:0,stun:0,dodge:0},o={x:0,z:5};
  for(const[x,z]of[[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,-1]]){let r=.1;const first=turn(r,f,o,x,z,.016);assert(Math.abs(first-r)<.7,'suave');for(let i=0;i<90;i++)r=turn(r,f,o,x,z,.016);assert(Math.cos(r-Math.atan2(x,z))>.999)}
  let r=3;for(let i=0;i<90;i++)r=turn(r,{...f,atk:.5},o,1,0,.016);assert(Math.cos(r)>.999,'mira no ataque');console.log('orientação ok')}
+{const{VOICE}=await import('./src/combat.js');for(const key of['q','e','r','f']){VOICE[key]=3;const a=fighter(0,-5),d=fighter(1,5);a.en=100;let t=0,at;const emit=x=>{if(x==='launch'||x==='domain')at=t};
+  assert(act(a,d,key,emit));for(let i=0;i<200;i++){t+=.02;step(a,d,.02,emit)}assert(Math.abs(at-3)<.05,key+' '+at);delete VOICE[key]}console.log('sincronia ok')}
 console.log('dois lutadores e IA ok')
