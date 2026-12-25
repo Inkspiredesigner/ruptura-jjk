@@ -9,10 +9,11 @@ let base,cache=[];
 export async function loadAll(warn){
  const f=new FBXLoader(),[box,re]=await Promise.all(['Boxing','Reaction'].map(n=>f.loadAsync(`models/anim/${n}.fbx`)));
  
+ const seen={};box.traverse(b=>{if(!b.isBone)return;const n=b.name;if(seen[n])b.name=n+'_dup'+seen[n]++;else seen[n]=1});
  base={obj:box,attack:box.animations[0],hit:re.animations[0]};
  await Promise.all(CONFIG.map((c,i)=>new GLTFLoader().loadAsync(c.url).then(g=>cache[i]=g).catch(()=>warn(`Modelo ausente ou inválido: ${c.url}. Usando o humanoide.`))))}
 const V=(a)=>new THREE.Vector3(...a).normalize(),Q=()=>new THREE.Quaternion();
-const short=n=>n.replace(/^mixamorig\d*:?/,'');
+const short=n=>n.replace(/^mixamorig\d*:?/,'').replace(/_dup\d+$/,'');
 export const rigged=g=>{let n=0;g?.scene.traverse(m=>{if(m.isBone&&/^(Hips|RightHand|LeftArm)$/.test(short(m.name)))n++});return n>=3};
 function skeleton(o){o.updateMatrixWorld(true);const list=[],by={};o.traverse(b=>{if(!b.isBone)return;const e={b,n:short(b.name),w:b.getWorldQuaternion(Q()),l:b.quaternion.clone(),pw:b.parent.getWorldQuaternion(Q()),p:b.getWorldPosition(new THREE.Vector3())};list.push(e);by[e.n]??=e});return{list,by}}
 const CHILD={Spine:'Spine1',LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',RightArm:'RightForeArm',RightForeArm:'RightHand',LeftUpLeg:'LeftLeg',LeftLeg:'LeftFoot',RightUpLeg:'RightLeg',RightLeg:'RightFoot'};
