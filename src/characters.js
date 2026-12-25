@@ -55,8 +55,10 @@ export function make(k,color,mode){
  const mixer=new THREE.AnimationMixer(obj),A={};for(const n in C){A[n]=mixer.clipAction(C[n]);if(!['idle','walk','run','guard'].includes(n)){A[n].setLoop(THREE.LoopOnce);A[n].clampWhenFinished=true}}
  const bone=sk.by.RightHand?.b,left=sk.by.LeftHand?.b,y=obj.position.y;let cur,t=0;
  return{root,obj,clips:C,hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
-  const n=st.hp<=0?'dead':st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?(st.cast==='e'&&st.k===0?'eL':st.cast)||'attack':st.block?'guard':st.moving?(st.speed<4?'walk':'run'):'idle',a=A[n];
+  const ch=st.shot&&!st.shot.live?st.shot:st.seq;
+  const n=st.hp<=0?'dead':ch?(st.cast==='e'&&st.k===0?'eL':st.cast):st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?(st.cast==='e'&&st.k===0?'eL':st.cast)||'attack':st.block?'guard':st.moving?(st.speed<4?'walk':'run'):'idle',a=A[n];
   if(a&&n!==cur){a.reset().fadeIn(.1).play();A[cur]?.fadeOut(.1);a.timeScale=CAST[n]?a.getClip().duration/st.atk:n==='attack'?2.2:n==='hit'?2:1;cur=n}
+  if(a&&CAST[n]){const len=a.getClip().duration;if(ch){a.timeScale=0;a.time=len*.78*(1-Math.max(0,ch.t)/ch.dur)}else a.timeScale=len*.22/.2}
   mixer.update(dt);
   obj.rotation.x+=((st.hp<=0?-1.5:0)-obj.rotation.x)*Math.min(1,dt*6);obj.position.y=y+(st.hp<=0?.15:0);
   if(!a){obj.position.z=st.atk>0?Math.sin(st.atk*10)*.3:0;root.position.y=st.moving?Math.abs(Math.sin(t*11))*.1:0}}}}
