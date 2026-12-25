@@ -56,10 +56,21 @@ function drawShots(dt){let w=0;fighters.forEach((f,i)=>{const s=f.shot;if(shots[
   v.set(sp,.2+.8*k,dt,s.live,s.live?Math.atan2(s.vx,s.vz):views[i].root.rotation.y);fx.light.color.set(v.col);fx.light.position.copy(sp);fx.light.intensity=10+30*k;
   sp.project(cam);if(sp.z<1){warp.uniforms.c.value.set(sp.x*.5+.5,sp.y*.5+.5);w=(s.type==='nova'?.012:.025)*k}});
  warp.uniforms.s.value=w;warp.uniforms.t.value+=dt}
+let over=0,result='';
+const ICONS=[['M20 6a14 14 0 1 0 14 14 10 10 0 1 0-10-10 6 6 0 1 0 4 10','M20 3l4 12 13 5-13 5-4 12-4-12-13-5 13-5z','M4 36L30 10M22 6l12 0 0 12zM6 26l8 8','M20 3L37 20 20 37 3 20zM20 3v34M3 20h34'],
+ ['M30 4C6 8 6 32 30 36C18 26 18 14 30 4','M20 37C6 30 10 18 18 12c0 8 6 8 6 2 2-4 0-8-2-11 16 10 18 28-2 34','M6 34L18 4M16 36L28 6M26 36L36 12','M20 20m-10 0a10 10 0 1 0 20 0a10 10 0 1 0-20 0M20 2v6M20 32v6M2 20h6M32 20h6']];
+function buildHud(){const k=fighters[0].k;$('skills').style.setProperty('--c',k?'#ffa21f':'#2f7bff');
+ $('skills').innerHTML=['q','e','r','f'].map((key,i)=>`<div class="sk" id="s${key}"><kbd>${key.toUpperCase()}</kbd><svg viewBox="0 0 40 40"><path d="${ICONS[k][i]}"/></svg><span>${key==='f'?'Domínio':KITS[k].skills[key][0]}</span><em></em></div>`).join('');
+ views.forEach((v,i)=>{const sc=new THREE.Scene(),c=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,.1,9);sc.add(v.root,new THREE.HemisphereLight(0xffffff,0x334466,3));v.update(0,fighters[i]);v.root.position.set(0,0,0);v.root.rotation.y=0;c.position.set(0,1.62,1.25);c.lookAt(0,1.58,0);R.render(sc,c);
+  const w=R.domElement.width,h=R.domElement.height,d=Math.min(w,h)*.8,g=$('pt'+i).getContext('2d');g.clearRect(0,0,96,96);g.drawImage(R.domElement,(w-d)/2,(h-d)/2,d,d,0,0,96,96);scene.add(v.root)})}
+function hud(p){for(const key of['q','e','r','f']){const el=$('s'+key),s=KITS[p.k].skills[key],cd=s?Math.max(0,p.cd[key]||0):0,ready=s?cd<=0&&p.en>=s[1]:p.en>=100;
+  el.classList.toggle('on',ready);el.lastChild.style.setProperty('--p',s?cd/s[2]:1-p.en/100);el.lastChild.textContent=cd>0?Math.ceil(cd):''}
+ const c=p.shot&&!p.shot.live?1-Math.max(0,p.shot.t)/SHOT[p.shot.type][0]:0;$('cast').hidden=!c;$('cast').firstChild.style.width=c*100+'%'}
+const dome=new THREE.Mesh(new THREE.IcosahedronGeometry(1,3),new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.14}));scene.add(dome);dome.visible=false;let dr=0;
 function start(training){shots.forEach((s,i)=>{s?.v.remove();shots[i]=null});warp.uniforms.s.value=0;
  const k=+$('char').value;views?.forEach(v=>scene.remove(v.root));buildArena(+$('arena').value);
- fighters=[fighter(k,-4),fighter(1-k,4)];views=fighters.map(f=>{const v=make(f.k,KITS[f.k].color,$('skin').value==='glb');scene.add(v.root);return v});
- fighters.training=training;time=99;yaw=-Math.PI/2;playing=true;paused=false;$('menu').hidden=true;$('hud').hidden=false;
+ fighters=[fighter(k,-4),fighter(1-k,4)];views=fighters.map(f=>{const v=make(f.k,KITS[f.k].color,$('skin').value);scene.add(v.root);return v});
+ fighters.training=training;time=99;yaw=-Math.PI/2;playing=true;paused=false;$('menu').hidden=true;over=0;$('banner').hidden=true;buildHud();$('hud').hidden=false;
  ['n0','n1'].forEach((id,i)=>$(id).textContent=KITS[fighters[i].k].name);say(training?'Treinamento':'Lute!')}
 function end(t){playing=false;$('menu').hidden=false;$('hud').hidden=true;$('result').textContent=t;document.exitPointerLock?.()}
 const keys={};
@@ -74,13 +85,14 @@ document.querySelectorAll('#menu button,#menu select').forEach(b=>b.addEventList
 $('quality').onchange=e=>{const hi=e.target.value==='alta';bloom.enabled=hi;R.shadowMap.enabled=hi;sun.castShadow=hi;R.setPixelRatio(hi?Math.min(devicePixelRatio,1.5):.75);resize()};
 const clock=new THREE.Clock(),look=new THREE.Vector3(),want=new THREE.Vector3(),tint=new THREE.Color();
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);if(paused)return;
- if(playing){const[p,q]=fighters,old=fighters.map(f=>[f.x,f.z]);
+ if(playing&&over){over-=dt;views.forEach((v,i)=>{const f=fighters[i];f.stun=f.atk=f.dodge=0;f.moving=f.block=false;v.update(dt,f)});if(over<=0){over=0;$('banner').hidden=true;end(result)}}
+ else if(playing){const[p,q]=fighters,old=fighters.map(f=>[f.x,f.z]);
   p.block=!!keys.guard&&p.stun<=0;
   const fwd=!!keys.KeyW-!!keys.KeyS,side=!!keys.KeyD-!!keys.KeyA,s=Math.sin(yaw),c=Math.cos(yaw);
   if(fwd||side)move(p,-s*fwd+c*side,-c*fwd-s*side,dt);
   if(fighters.training){p.en=100;q.hp=Math.max(q.hp,50)}else{think(q,p,dt,$('diff').value,emit);time-=dt}
   step(p,q,dt,emit);step(q,p,dt,emit);
-  fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];f.moving=Math.hypot(f.x-old[i][0],f.z-old[i][1])>dt;
+  fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];f.speed=Math.hypot(f.x-old[i][0],f.z-old[i][1])/dt;f.moving=f.speed>1;
    v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=Math.atan2(o.x-f.x,o.z-f.z);v.update(dt,f);
    if(f.block)fx.burst(f.x,1.1,f.z,KITS[f.k].color,2,1.2,true);if(f.atk>.4||f.dom>0)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
    f.hand=v.hand(hp).clone();
@@ -99,9 +111,10 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   cam.position.x+=(Math.random()-.5)*fx.shake;cam.position.y+=(Math.random()-.5)*fx.shake;
   look.set((p.x*2+q.x)/3,1.2,(p.z*2+q.z)/3);cam.lookAt(look);
   $('time').textContent=fighters.training?'∞':Math.ceil(time);$('combo').textContent=p.combo>1&&p.ct>0?p.combo+' golpes':'';
-  $('skills').textContent=['q','e','r'].map(k=>{const[n,cost]=KITS[p.k].skills[k],cd=p.cd[k];return `${k.toUpperCase()} ${n} ${cd>0?cd.toFixed(1)+'s':p.en<cost?'sem energia':'pronta'}`}).join('   |   ')+`   |   F domínio ${p.en>=100?'pronto':Math.floor(p.en)+'%'}`;
-  if(!fighters.training&&(p.hp<=0||q.hp<=0||time<=0))end(p.hp===q.hp?'Empate':p.hp>q.hp?'Vitória!':'Derrota')
+  hud(p);
+  if(!fighters.training&&(p.hp<=0||q.hp<=0||time<=0)){result=p.hp===q.hp?'Empate':p.hp>q.hp?'Vitória':'Derrota';over=2.6;$('banner').textContent=result;$('banner').hidden=false}
  }else{const t=clock.elapsedTime;cam.position.set(Math.sin(t*.1)*14,6,Math.cos(t*.1)*14);cam.lookAt(0,1,0);if(Math.random()<.3)fx.burst((Math.random()-.5)*16,Math.random()*4,(Math.random()-.5)*16,KITS[Math.random()<.5?0:1].color,3,.6)}
+ const df=playing&&fighters.find(f=>f.dom>.5);dr+=((df?17:0)-dr)*Math.min(1,dt*4);dome.visible=dr>.2;if(df){dome.position.set(df.x,0,df.z);dome.material.color.set(df.k?0xffa21f:0xffffff)}dome.scale.setScalar(dr);dome.rotation.y+=dt*.2;
  fx.update(dt);bloom.enabled?comp.render():R.render(scene,cam)}
 resize();buildArena(0);loop();
 loadAll(say).then(()=>{$('play').disabled=$('train').disabled=false;$('result').textContent=''}).catch(e=>$('result').textContent='Falha ao carregar animações: '+e.message);
