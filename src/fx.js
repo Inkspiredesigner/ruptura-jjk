@@ -12,6 +12,7 @@ export class FX{
   this.ball=new THREE.IcosahedronGeometry(1,5);this.ring=new THREE.TorusGeometry(1,.04,6,64);this.arc=new THREE.TorusGeometry(1,.035,4,32,2.2);
   const sh=new THREE.Shape();sh.absarc(0,0,1,-1.3,1.3,false);sh.quadraticCurveTo(.45,0,Math.cos(-1.3),Math.sin(-1.3));
   this.crescent=new THREE.ExtrudeGeometry(sh,{depth:.08,bevelEnabled:false});this.shard=new THREE.OctahedronGeometry(1);this.cone=new THREE.ConeGeometry(1,1,9,4,true);this.disc=new THREE.CircleGeometry(1,40);this.dark=new THREE.MeshBasicMaterial({color:0x0a0503,side:THREE.DoubleSide});
+  this.white=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});
   this.light=new THREE.PointLight(0xffffff,0,14);scene.add(this.light);this.c=new THREE.Color()}
  burst(x,y,z,color,n=80,sp=6,inward=false){this.c.set(color);while(n--){const j=this.i++%this.N*3,v=[Math.random()-.5,Math.random()-.5,Math.random()-.5];
   v.forEach((d,a)=>{const s=d*sp*2;this.pos[j+a]=[x,y,z][a]+(inward?s*.6:0);this.vel[j+a]=inward?-s:s});this.c.toArray(this.col,j)}}
@@ -23,7 +24,7 @@ export class FX{
   const col={orb:0x1e5bff,nova:0xff1a2a,lance:0x9b30ff,ember:0xff7a12}[type],parts=[];
   if(type==='orb'){parts.push(part(this.ball,0xffffff,.18),part(this.ball,col,.4),part(this.ring,col,.65),part(this.ring,0x9fd0ff,.8))}
   else if(type==='nova'){const star=new THREE.IcosahedronGeometry(1,0);parts.push(part(star,0xffffff,.22),part(star,col,.48),part(star,0xff5a1f,.55))}
-  else if(type==='ember'){const rock=new THREE.DodecahedronGeometry(1,0);parts.push(part(rock,0xffe0a0,.2),part(rock,col,.42),part(rock,0x58d68a,.52));const core=new THREE.Mesh(rock,new THREE.MeshBasicMaterial({color:0x140804}));core.scale.setScalar(.3);g.add(core)}
+  else if(type==='ember'){const rock=new THREE.DodecahedronGeometry(1,0);parts.push(part(rock,0xffe0a0,.2),part(rock,col,.42),part(rock,0xff2a00,.52));const core=new THREE.Mesh(rock,new THREE.MeshBasicMaterial({color:0x140804}));core.scale.setScalar(.3);g.add(core)}
   else{const q=new THREE.OctahedronGeometry(1);for(const[c,w,len]of[[0xffffff,.25,2],[0x9b30ff,.55,2.6],[0x3a6bff,.75,1.6]]){const m=part(q,c,1);m.scale.set(w,w,len);parts.push(m)}
    for(let i=0;i<3;i++){const r=part(this.ring,i%2?0x9b30ff:0x3a6bff,1.1-i*.25);r.position.z=-i*.8;parts.push(r)}}
   const bolts=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(60),3)),new THREE.LineBasicMaterial({color:col,blending:THREE.AdditiveBlending}));g.add(bolts);this.s.add(g);
@@ -33,12 +34,12 @@ export class FX{
     this.burst(pos.x,pos.y,pos.z,col,live?5:3,live?1.5:size*1.6,!live||type==='orb');if(type==='lance')this.burst(pos.x,pos.y,pos.z,t*20%2<1?0x3a6bff:0x9b30ff,4,1)},
    remove:()=>{this.s.remove(g);parts.forEach(m=>m.material.dispose());bolts.geometry.dispose();bolts.material.dispose()}}}
  blade(from,to,life,size,c,spin=0){if(this.live.length>70)return;const a=from.clone(),m=this.add(this.crescent,c,a.x,a.y,a.z,life,(o,k)=>{o.position.lerpVectors(a,to,k*k);o.rotation.z=spin+k*9;o.scale.setScalar(size*(.6+k*.6));this.burst(o.position.x,o.position.y,o.position.z,c,2,.8)});
-  m.rotation.set(Math.random()-.5,Math.atan2(to.x-a.x,to.z-a.z),spin);const d=new THREE.Mesh(this.crescent,this.dark);d.scale.setScalar(.82);m.add(d)}
+  m.rotation.set(Math.random()-.5,Math.atan2(to.x-a.x,to.z-a.z),spin);const d=new THREE.Mesh(this.crescent,this.white);d.scale.setScalar(.82);m.add(d)}
  debris(x,y,z,c,n=10){while(n--){const v=new THREE.Vector3(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(5),m=this.add(this.shard,c,x,y,z,.7,(o,k)=>{o.position.set(x+v.x*k,Math.max(.1,y+v.y*k*1.5-4*k*k),z+v.z*k);o.rotation.x=k*9;o.scale.setScalar(.22*(1-k*.5))})}}
- pillar(x,z,c){for(let i=0;i<3;i++){const m=this.add(this.cone,i?c:0x58d68a,x,0,z,.45+i*.12,(o,k)=>{const h=Math.sin(Math.min(1,k*1.6)*1.57)*(3.2-i*.7);o.scale.set(.5+i*.35,h,.5+i*.35);o.position.y=h/2;o.rotation.y=k*(i+1)*4})}this.debris(x,.8,z,c)}
+ pillar(x,z,c){for(let i=0;i<3;i++){const m=this.add(this.cone,i?c:0xff2a00,x,0,z,.45+i*.12,(o,k)=>{const h=Math.sin(Math.min(1,k*1.6)*1.57)*(3.2-i*.7);o.scale.set(.5+i*.35,h,.5+i*.35);o.position.y=h/2;o.rotation.y=k*(i+1)*4})}this.debris(x,.8,z,c)}
  black(x,z,max){const m=new THREE.Mesh(this.ring,new THREE.MeshBasicMaterial({color:0x000000,transparent:true}));m.rotation.x=Math.PI/2;m.position.set(x,.3,z);this.s.add(m);this.live.push({o:m,age:0,life:1.1,fn:(o,k)=>{o.scale.setScalar(.2+max*k);o.material.opacity=1-k}})}
  eclipse(x,z,life){const g=this.add(this.ring,0xff8a14,x,7,z-9,life,(o,k)=>{o.scale.setScalar(2.6*Math.min(1,k*6));o.rotation.z=k*3});const d=new THREE.Mesh(this.disc,this.dark);g.add(d);
-  for(let i=0;i<8;i++){const a=i/8*6.283,r=this.add(this.shard,i%2?0xff8a14:0x58d68a,x,0,z,life,(o,k)=>{const q=a+k*5;o.position.set(x+Math.cos(q)*5,1.5+Math.sin(q*3),z+Math.sin(q)*5);o.scale.set(.15,1.2*Math.min(1,k*6),.15)})}}
+  for(let i=0;i<8;i++){const a=i/8*6.283,r=this.add(this.shard,i%2?0xff8a14:0xffffff,x,0,z,life,(o,k)=>{const q=a+k*5;o.position.set(x+Math.cos(q)*5,1.5+Math.sin(q*3),z+Math.sin(q)*5);o.scale.set(.15,1.2*Math.min(1,k*6),.15)})}}
  ray(x,y,z){const p=[new THREE.Vector3(x,y,z)];for(let i=0;i<6;i++)p.push(p[i].clone().add(new THREE.Vector3(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1)));
   const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0xffffff,transparent:true}));this.s.add(l);setTimeout(()=>{this.s.remove(l);l.geometry.dispose();l.material.dispose()},120)}
  orb(x,z,c,size,life,to){this.add(this.ball,c,x,1.2,z,life,(o,k)=>{o.scale.setScalar(size*Math.min(1,k*3));o.rotation.y+=.1;
