@@ -19,7 +19,7 @@ export class FX{
   v.forEach((d,a)=>{const s=d*sp*2;this.pos[j+a]=[x,y,z][a]+(inward?s*.6:0);this.vel[j+a]=inward?-s:s});this.c.toArray(this.col,j)}}
  add(geo,color,x,y,z,life,fn){const m=new THREE.ShaderMaterial({vertexShader:V,fragmentShader:F,uniforms:{t:{value:0},o:{value:1},c:{value:new THREE.Color(color)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
   const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);this.s.add(o);this.live.push({o,age:0,life,fn});
-  this.light.color.set(color);this.light.position.set(x,y+1,z);this.light.intensity=40;return o}
+  this.light.color.set(color);this.light.position.set(x,y+1,z);this.light.intensity=14;return o}
  mat(c){return new THREE.ShaderMaterial({vertexShader:V,fragmentShader:F,uniforms:{t:{value:0},o:{value:1},c:{value:new THREE.Color(c)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})}
  projectile(type){const g=new THREE.Group(),part=(geo,c,s)=>{const m=new THREE.Mesh(geo,this.mat(c));m.scale.setScalar(s);g.add(m);return m};
   const col={orb:0x1e5bff,nova:0xff1a2a,lance:0x9b30ff,ember:0xff7a12}[type],parts=[];
@@ -31,11 +31,11 @@ export class FX{
   const bolts=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(60),3)),new THREE.LineBasicMaterial({color:col,blending:THREE.AdditiveBlending}));g.add(bolts);this.s.add(g);
   const round=type==='orb'||type==='nova';let shell,halo;if(round){bolts.visible=type==='nova';const v=[];for(let i=0;i<90;i++)v.push(...new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).setLength(.75+Math.random()*.35).toArray());
    shell=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)),new THREE.PointsMaterial({size:.12,map:this.dot,color:col,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-   halo=new THREE.Sprite(new THREE.SpriteMaterial({map:this.dot,color:col,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));halo.scale.setScalar(2.8);g.add(shell,halo)}
+   halo=new THREE.Sprite(new THREE.SpriteMaterial({map:this.dot,color:col,transparent:true,opacity:.14,depthWrite:false,blending:THREE.AdditiveBlending}));halo.scale.setScalar(2.8);g.add(shell,halo)}
   let t=0;return{group:g,col,set:(pos,size,dt,live,dir)=>{t+=dt;g.position.copy(pos);g.scale.setScalar(size);if(dir)g.rotation.y=dir;
-    parts.forEach((m,i)=>{m.material.uniforms.t.value=t;if(m.geometry===this.ring){if(type==='lance')m.rotation.z=t*(4+i);else m.rotation.set(t*3+i,t*5,i)}else if(type!=='lance')m.rotation.set(t*(i+1),t*3,0)});
+    parts.forEach((m,i)=>{m.material.uniforms.t.value=t;if(round)m.material.uniforms.o.value=.45;if(m.geometry===this.ring){if(type==='lance')m.rotation.z=t*(4+i);else m.rotation.set(t*3+i,t*5,i)}else if(type!=='lance')m.rotation.set(t*(i+1),t*3,0)});
     const a=bolts.geometry.attributes.position;for(let i=0;i<20;i++){const r=i%2?1.2:.3;a.setXYZ(i,(Math.random()-.5)*r*2,(Math.random()-.5)*r*2,(Math.random()-.5)*r*2)}a.needsUpdate=true;
-    if(shell){shell.rotation.set(t*2,t*4,0);shell.material.size=.14*size;halo.scale.setScalar(size*(2.8+Math.sin(t*14)*.25))}else this.burst(pos.x,pos.y,pos.z,col,live?5:3,live?1.5:size*1.6,!live||type==='orb');if(type==='lance')this.burst(pos.x,pos.y,pos.z,t*20%2<1?0x3a6bff:0x9b30ff,4,1)},
+    if(shell){shell.rotation.set(t*2,t*4,0);shell.material.size=.14*size;halo.scale.setScalar(size*(1.9+Math.sin(t*14)*.12))}else this.burst(pos.x,pos.y,pos.z,col,live?5:3,live?1.5:size*1.6,!live||type==='orb');if(type==='lance')this.burst(pos.x,pos.y,pos.z,t*20%2<1?0x3a6bff:0x9b30ff,4,1)},
    remove:()=>{this.s.remove(g);if(shell){shell.geometry.dispose();shell.material.dispose();halo.material.dispose()}parts.forEach(m=>m.material.dispose());bolts.geometry.dispose();bolts.material.dispose()}}}
  blade(from,to,life,size,c,spin=0){if(this.live.length>70)return;const a=from.clone(),m=this.add(this.crescent,c,a.x,a.y,a.z,life,(o,k)=>{o.position.lerpVectors(a,to,k*k);o.rotation.z=spin+k*9;o.scale.setScalar(size*(.6+k*.6));this.burst(o.position.x,o.position.y,o.position.z,c,2,.8)});
   m.rotation.set(Math.random()-.5,Math.atan2(to.x-a.x,to.z-a.z),spin);const d=new THREE.Mesh(this.crescent,this.white);d.scale.setScalar(.82);m.add(d)}
