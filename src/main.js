@@ -5,6 +5,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {KITS,SHOT,fighter,act,step,think,move,dist} from './combat.js';
 import {loadAll,make} from './characters.js';
+import {turn} from './facing.js';
 import {FX} from './fx.js';
 const $=id=>document.getElementById(id),R=new THREE.WebGLRenderer({antialias:true});
 document.body.prepend(R.domElement);R.shadowMap.enabled=true;
@@ -45,9 +46,9 @@ function emit(type,a,d){const c=KITS[a.k].color;
   fx.orb(a.x,a.z,col,big?2.6:a.type==='nova'?1.8:1.3,big?.9:.5);fx.wave(a.x,a.z,col,big?10:5);fx.burst(a.x,a.y,a.z,col,big?300:120,a.type==='orb'?3:9,a.type==='orb');fx.burst(a.x,a.y,a.z,0xffffff,50,7);
   if(big){fx.wave(a.x,a.z,0x3a6bff,9);fx.wave(a.x,a.z,0x9b30ff,6)}fx.shake=big?1.1:.4;beep(big?50:110,big?1.2:.5)}
  else if(type==='slash'){const to=V(d.x,1.2,d.z),from=a.hand||V(a.x,1.3,a.z);
-  if(a.pend?.type==='slash'){fx.wave(a.x,a.z,c,1.4);for(const o of[-.5,0,.5])fx.blade(from,to.clone().setY(1.2+o),.34,o?.55:.95,o?0x58d68a:c,o*2)}else fx.blade(V(d.x+Math.random()*4-2,3,d.z+Math.random()*4-2),to,.22,.7,c,Math.random()*6);beep(900,.2)}
- else if(type==='flurry'){for(let i=0;i<8;i++){const g=i*.785;fx.blade(V(a.x+Math.cos(g)*1.6,.6+i%3*.7,a.z+Math.sin(g)*1.6),V(d.x,1.2,d.z),.35+i*.11,.6,i%2?0x58d68a:c,g)}fx.wave(a.x,a.z,c,2.5);beep(300,.8)}
- else if(type==='impact'){const g=Math.random()*6;for(const o of[0,1.6])fx.blade(V(a.x+Math.cos(g+o)*2,2.4,a.z+Math.sin(g+o)*2),V(a.x,1,a.z),.14,.9,o?0x58d68a:0xffa21f,g+o);fx.debris(a.x,1.2,a.z,0xffa21f,4);fx.wave(a.x,a.z,0xffa21f,2);fx.burst(a.x,1.2,a.z,0xfff0c0,25,5);fx.shake=.35;beep(500,.12)}
+  if(a.pend?.type==='slash'){fx.wave(a.x,a.z,0xffffff,1.4);for(const o of[-.5,0,.5])fx.blade(from,to.clone().setY(1.2+o),.34,o?.55:.95,o?0xcfe0ff:0xffffff,o*2)}else fx.blade(V(d.x+Math.random()*4-2,3,d.z+Math.random()*4-2),to,.22,.7,0xffffff,Math.random()*6);beep(900,.2)}
+ else if(type==='flurry'){for(let i=0;i<8;i++){const g=i*.785;fx.blade(V(a.x+Math.cos(g)*1.6,.6+i%3*.7,a.z+Math.sin(g)*1.6),V(d.x,1.2,d.z),.35+i*.11,.6,i%2?0xcfe0ff:0xffffff,g)}fx.wave(a.x,a.z,0xffffff,2.5);beep(300,.8)}
+ else if(type==='impact'){const g=Math.random()*6;for(const o of[0,1.6])fx.blade(V(a.x+Math.cos(g+o)*2,2.4,a.z+Math.sin(g+o)*2),V(a.x,1,a.z),.14,.9,o?0xcfe0ff:0xffffff,g+o);fx.debris(a.x,1.2,a.z,0xdde6ff,4);fx.wave(a.x,a.z,0xffffff,2);fx.burst(a.x,1.2,a.z,0xffffff,25,5);fx.shake=.35;beep(500,.12)}
  else if(type==='domain'){say('Domínio: '+KITS[a.k].domain[0]);if(a.k){fx.eclipse(a.x,a.z,7);fx.pillar(a.x,a.z,c);fx.wave(a.x,a.z,0x6a3305,12)}else{fx.black(a.x,a.z,20);fx.black(a.x,a.z,12);fx.wave(a.x,a.z,0x555555,7)}fx.shake=.8;beep(70,2)}}
 const shots=[null,null],hp=new THREE.Vector3(),sp=new THREE.Vector3();
 function drawShots(dt){let w=0;fighters.forEach((f,i)=>{const s=f.shot;if(shots[i]&&(!s||shots[i].s!==s)){shots[i].v.remove();shots[i]=null}if(!s)return;
@@ -93,10 +94,10 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   if(fighters.training){p.en=100;q.hp=Math.max(q.hp,50)}else{think(q,p,dt,$('diff').value,emit);time-=dt}
   step(p,q,dt,emit);step(q,p,dt,emit);
   fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];f.speed=Math.hypot(f.x-old[i][0],f.z-old[i][1])/dt;f.moving=f.speed>1;
-   v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=Math.atan2(o.x-f.x,o.z-f.z);v.update(dt,f);
+   v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);v.update(dt,f);
    if(f.block)fx.burst(f.x,1.1,f.z,KITS[f.k].color,2,1.2,true);if(f.atk>.4||f.dom>0)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
-   f.hand=v.hand(hp).clone();
-   if(f.k&&f.atk>.25)fx.burst(f.hand.x,f.hand.y,f.hand.z,i%2?0xffa21f:0x58d68a,4,1,true);
+   f.hand=v.hand(hp,f.k===0&&f.cast==='e').clone();
+   if(f.k&&f.atk>.25)fx.burst(f.hand.x,f.hand.y,f.hand.z,f.cast==='e'||f.cast==='f'?0xff7a12:0xffffff,4,1,true);
    $('hp'+i).style.width=f.hp/2+'%';$('en'+i).style.width=f.en+'%'});
   drawShots(dt);
   const dom=fighters.find(f=>f.dom>0),glass=dom&&KITS[dom.k].domain[1]==='stun';tint.copy(dom?tint.set(glass?0x020203:KITS[dom.k].color).multiplyScalar(glass?1:.15):sky);
