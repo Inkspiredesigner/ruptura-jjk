@@ -45,7 +45,8 @@ function library(sk,g){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
  for(const k in CAST){const[a,b]=CAST[k];C[k]=pose(k,[0,.5,.78,1],[G,a,b,G])}
  for(const[n,re]of[['walk',/walk/i],['run',/run/i]]){const c=g&&g.animations.find(a=>re.test(a.name));
   C[n]=c?new THREE.AnimationClip(n,c.duration,c.tracks.filter(t=>t.name.endsWith('.quaternion'))):bake(sk,n,[0,.3,.6].map(t=>t*(n==='run'?.8:1.4)),(e,i)=>aim(sk,run(n==='run'?.7:.3))(e,i%2))}
- C.attack=retarget(sk,'attack',base.attack);C.hit=retarget(sk,'hit',base.hit);return C}
+ const punch=(s,z)=>({...G,[s+'Arm']:[0,-.05,1],[s+'ForeArm']:[0,0,1],Spine:[0,1,z]});
+ [['Right',.18],['Left',.22],['Right',.38]].forEach(([s,z],i)=>C['attack'+(i+1)]=pose('attack'+(i+1),[0,.32,.52,1],[G,punch(s,z),punch(s,z),G]));C.hit=retarget(sk,'hit',base.hit);return C}
 const libs={};
 export function make(k,color,mode){
  const c=CONFIG[k],g=(mode==='glb'||mode==='auto'&&rigged(cache[k]))&&cache[k],obj=clone(g?g.scene:base.obj),root=new THREE.Group();
@@ -57,8 +58,8 @@ export function make(k,color,mode){
  const bone=sk.by.RightHand?.b,left=sk.by.LeftHand?.b,y=obj.position.y;let cur,t=0;
  return{root,obj,clips:C,hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
   const ch=st.shot&&!st.shot.live?st.shot:st.well?{t:0,dur:1}:st.seq;
-  const n=st.hp<=0?'dead':ch?(st.cast==='e'&&st.k===0?'eL':st.cast):st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?(st.cast==='e'&&st.k===0?'eL':st.cast)||'attack':st.block?'guard':st.moving?(st.speed<4?'walk':'run'):'idle',a=A[n];
-  if(a&&n!==cur){a.reset().fadeIn(.1).play();A[cur]?.fadeOut(.1);a.timeScale=CAST[n]?a.getClip().duration/st.atk:n==='attack'?2.2:n==='hit'?2:1;cur=n}
+  const n=st.hp<=0?'dead':ch?(st.cast==='e'&&st.k===0?'eL':st.cast):st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?(st.cast==='e'&&st.k===0?'eL':st.cast)||'attack'+(st.combo||1):st.block?'guard':st.moving?(st.speed<4?'walk':'run'):'idle',a=A[n];
+  if(a&&n!==cur){a.reset().fadeIn(.1).play();A[cur]?.fadeOut(.1);a.timeScale=CAST[n]?a.getClip().duration/st.atk:n.startsWith('attack')?a.getClip().duration/st.atk:n==='hit'?2:1;cur=n}
   if(a&&CAST[n]){const len=a.getClip().duration;if(ch){a.timeScale=0;a.time=len*.78*(1-Math.max(0,ch.t)/ch.dur)}else a.timeScale=len*.22/.2}
   mixer.update(dt);
   obj.rotation.x+=((st.hp<=0?-1.5:0)-obj.rotation.x)*Math.min(1,dt*6);obj.position.y=y+(st.hp<=0?.15:0);
