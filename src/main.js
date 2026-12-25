@@ -124,7 +124,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   if(p.well){if(il)p.well.auto=false;if(!p.well.auto){p.well.ix=il?ix/il:0;p.well.iz=il?iz/il:0}}else if(il)move(p,ix,iz,dt);
   if(fighters.training){p.en=100;q.hp=Math.max(q.hp,50)}else{think(q,p,dt,$('diff').value,emit);time-=dt}
   step(p,q,dt,emit);step(q,p,dt,emit);}
-  fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];f.speed=Math.hypot(f.x-old[i][0],f.z-old[i][1])/dt;f.moving=f.speed>1;
+  fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];f.speed=Math.hypot(f.x-old[i][0],f.z-old[i][1])/dt;f.moving=f.speed>1;f.vx=f.x-old[i][0];f.vz=f.z-old[i][1];
    v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);v.update(dt,f);
    if(f.block&&Math.random()<dt*6)fx.shield(f.x,f.z,KITS[f.k].color,v.root.rotation.y);if(f.atk>.4&&!(f.dom>0&&!f.k)||f.dom>0&&f.k)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
    f.hand=v.hand(hp,f.k===0&&f.cast==='e').clone();
