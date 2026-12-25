@@ -4,16 +4,20 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // arena importada: junta por material, escala, acha o piso e marca obstáculos
 export async function loadArena(url,size=60){
  const g=await new GLTFLoader().loadAsync(url);g.scene.updateMatrixWorld(true);
- const by=new Map();g.scene.traverse(m=>{if(!m.isMesh)return;const q=m.geometry.clone().applyMatrix4(m.matrixWorld),k=m.material.uuid+Object.keys(q.attributes).sort()+!!q.index;(by.get(k)||by.set(k,{mat:m.material,l:[]}).get(k)).l.push(q)});
+ const all=[],sand=new THREE.Box3();g.scene.traverse(m=>{if(m.isMesh){all.push(m);if(m.material.name==='Sand')sand.expandByObject(m)}});
+ const sc=sand.getCenter(new THREE.Vector3()),h=(sand.max.x-sand.min.x)/2,keep=m=>{if(sand.isEmpty()||m.material.name==='Sand')return true;
+  const b=new THREE.Box3().setFromObject(m),o=b.getCenter(new THREE.Vector3()),w=Math.max(b.max.x-b.min.x,b.max.z-b.min.z),dx=o.x-sc.x,dz=o.z-sc.z;
+  return m.material.name!=='Grass'&&Math.abs(dx)<h*1.7&&Math.abs(dz)<h*1.7&&w<h*4&&!(Math.hypot(dx,dz)<h*.85&&w<h)};
+ const by=new Map();all.filter(keep).forEach(m=>{const q=m.geometry.clone().applyMatrix4(m.matrixWorld),k=m.material.uuid+Object.keys(q.attributes).sort()+!!q.index;(by.get(k)||by.set(k,{mat:m.material,l:[]}).get(k)).l.push(q)});
  const root=new THREE.Group();for(const{mat,l}of by.values()){const geo=mergeGeometries(l);if(!geo)continue;const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;root.add(m)}
- const box=new THREE.Box3().setFromObject(root),s=size/Math.max(box.max.x-box.min.x,box.max.z-box.min.z),c=box.getCenter(new THREE.Vector3());
+ const box=new THREE.Box3().setFromObject(root),s=sand.isEmpty()?size/Math.max(box.max.x-box.min.x,box.max.z-box.min.z):21/h,c=sand.isEmpty()?box.getCenter(new THREE.Vector3()):sc;
  root.scale.setScalar(s);root.position.set(-c.x*s,-box.min.y*s,-c.z*s);root.updateMatrixWorld(true);
  const hits=new THREE.Raycaster(new THREE.Vector3(.1,size,.1),new THREE.Vector3(0,-1,0)).intersectObject(root,true);
- const floor=hits.length?hits[hits.length-1].point.y:0;root.position.y-=floor;root.updateMatrixWorld(true);
+ const floor=hits.length?hits[0].point.y:0;root.position.y-=floor;root.updateMatrixWorld(true);
  const cells=new Set(),key=(x,z)=>Math.round(x*2)+','+Math.round(z*2),a=new THREE.Vector3(),b=new THREE.Vector3(),d=new THREE.Vector3();
  const mark=(a,b,d,n)=>{if(Math.min(a.y,b.y,d.y)>1.8||Math.max(a.y,b.y,d.y)<.6)return;
   if(n<7&&Math.max(a.distanceTo(b),b.distanceTo(d),d.distanceTo(a))>.5){const ab=a.clone().lerp(b,.5),bd=b.clone().lerp(d,.5),da=d.clone().lerp(a,.5);mark(a,ab,da,n+1);mark(ab,b,bd,n+1);mark(da,bd,d,n+1);mark(ab,bd,da,n+1);return}
-  for(const p of[a,b,d])if(p.y>.6&&p.y<1.8&&Math.hypot(p.x,p.z)<19)cells.add(key(p.x,p.z))};
+  for(const p of[a,b,d])if(p.y>.6&&p.y<1.8&&Math.hypot(p.x,p.z)<19&&Math.hypot(p.x,p.z)>16)cells.add(key(p.x,p.z))};
  for(const m of root.children){const P=m.geometry.attributes.position,I=m.geometry.index,n=I?I.count:P.count;
   for(let i=0;i<n;i+=3){[a,b,d].forEach((v,j)=>v.fromBufferAttribute(P,I?I.getX(i+j):i+j).applyMatrix4(m.matrixWorld));mark(a,b,d,0)}}
  return{root,blocked:(x,z)=>cells.has(key(x,z)),cells:cells.size}}
