@@ -12,14 +12,14 @@ canvas[id^=pt]{width:clamp(40px,8vw,88px);height:clamp(40px,8vw,88px);border:2px
 #banner{position:fixed;top:36%;width:100%;text-align:center;font:italic 900 clamp(40px,11vw,130px) Impact,sans-serif;background:#000a;animation:in .5s ease-out}@keyframes in{from{transform:scale(2);opacity:0}}
 </style>
 <div id="hud" hidden><div id="top"><div class="card c0"><canvas id="pt0" width="96" height="96"></canvas><div><b id="n0"></b><div class="bar"><i id="hp0"></i></div><div class="bar en"><i id="en0"></i></div></div></div><b id="time"></b><div class="card c1"><canvas id="pt1" width="96" height="96"></canvas><div><b id="n1"></b><div class="bar"><i id="hp1"></i></div><div class="bar en"><i id="en1"></i></div></div></div></div><div id="combo"></div><div id="cast"><i></i></div><div id="skills"></div></div><div id="banner" hidden></div>
-<div id="msg" role="status"></div>
+<div id="flash" style="position:fixed;inset:0;background:#e8eeff;opacity:0;pointer-events:none;transition:opacity .28s"></div><div id="msg" role="status"></div>
 <div id="menu"><h1>RUPTURA</h1><b id="result">Carregando…</b>
 <label>Lutador<select id="char"><option value="0">Kael</option><option value="1">Voraz</option></select></label>
 <label>Visual<select id="skin"><option value="auto">Automático</option><option value="rig">Humanoide animado</option><option value="glb">Modelo GLB</option></select></label>
-<label>Arena<select id="arena"><option value="0">Cidade em ruínas</option><option value="1">Bosque de agulhas</option></select></label>
+<label>Arena<select id="arena"><option value="0">Cidade em ruínas</option><option value="1">Bosque de agulhas</option><option value="2">Arena importada</option></select></label>
 <label>Dificuldade<select id="diff"><option value="facil">Fácil</option><option value="normal" selected>Normal</option><option value="dificil">Difícil</option></select></label>
 <label>Gráficos<select id="quality"><option value="alta">Altos</option><option value="baixa">Baixos</option></select></label>
 <label>Volume<input id="vol" type="range" max="1" step=".1" value=".6"></label>
 <button id="play" disabled>Jogar solo</button><button id="train" disabled>Treinar</button>
-<small>WASD mover, mouse câmera, clique atacar, botão direito defender, espaço esquivar,<br>Q E R técnicas, F domínio, P pausa, M menu</small></div>
+<small>WASD mover, mouse câmera, clique atacar, botão direito defender, espaço esquivar,<br>Q E R técnicas, T núcleo (WASD guia, T encerra), F domínio, P pausa, M menu</small></div>
 <script type="module" src="/src/main.js"></script></html>
