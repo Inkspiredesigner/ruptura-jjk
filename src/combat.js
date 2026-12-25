@@ -1,5 +1,5 @@
 export const KITS=[
- {name:'Kael',color:0x2f7bff,skills:{q:['Poço',20,4,14,14,'orb'],e:['Estouro',30,6,18,12,'nova'],r:['Lança prisma',60,14,32,30,'lance']},domain:['Observatório de vidro','stun']},
+ {name:'Kael',color:0x2f7bff,skills:{q:['Poço',20,4,14,14,'orb'],e:['Estouro',30,6,18,12,'nova'],r:['Lança prisma',60,14,48,30,'lance']},domain:['Observatório de vidro','stun']},
  {name:'Voraz',color:0xffa21f,skills:{q:['Foice',18,3,12,11,'slash'],e:['Brasa',30,7,18,12,'ember'],r:['Mil lâminas',60,14,34,9,'flurry']},domain:['Forja eclipse','burn']}];
 // projéteis: carga (s), velocidade, raio de acerto, empurrão
 export const SHOT={orb:[.7,11,.9,0],nova:[.9,17,.9,4.5],ember:[.6,15,1,3],lance:[1.7,22,1.6,5]};
@@ -14,12 +14,12 @@ export function hit(a,d,dmg,kb,emit){
  d.hp=Math.max(0,d.hp-dmg);const l=dist(a,d)||1;d.x+=(d.x-a.x)/l*kb;d.z+=(d.z-a.z)/l*kb;clamp(d);a.en=Math.min(100,a.en+6);return true}
 export function act(a,d,key,emit){
  if(a.stun>0||a.hp<=0||a.shot)return false;const K=KITS[a.k];
- if(key==='atk'){if(a.atk>0)return false;a.combo=a.ct>0?a.combo%3+1:1;a.ct=.9;a.atk=a.combo===3?.6:.32;emit('punch',a);
+ if(key==='atk'){if(a.atk>0)return false;a.combo=a.ct>0?a.combo%3+1:1;a.ct=.9;a.cast=null;a.atk=a.combo===3?.6:.32;emit('punch',a);
   if(dist(a,d)<2.4)hit(a,d,a.combo===3?11:6,a.combo===3?2:.3,emit);return true}
  if(key==='dodge'){if(a.cd.dodge>0)return false;a.cd.dodge=1.2;a.dodge=.35;const l=dist(a,d)||1;a.x+=-(d.z-a.z)/l*3;a.z+=(d.x-a.x)/l*3;clamp(a);emit('dodge',a);return true}
- if(key==='f'){if(a.en<100||a.dom>0||d.dom>0)return false;a.en=0;a.dom=K.domain[1]==='stun'?4.5:7;emit('domain',a,d);return true}
+ if(key==='f'){if(a.en<100||a.dom>0||d.dom>0)return false;a.en=0;a.dom=K.domain[1]==='stun'?4.5:7;a.cast='f';a.atk=1.2;emit('domain',a,d);return true}
  const s=K.skills[key];if(!s)return false;const[,cost,cd,dmg,range,type]=s;
- if(a.en<cost||a.cd[key]>0)return false;a.en-=cost;a.cd[key]=cd;
+ if(a.en<cost||a.cd[key]>0)return false;a.en-=cost;a.cd[key]=cd;a.cast=key;
  if(SHOT[type]){a.shot={type,dmg,t:SHOT[type][0],live:false,life:2};a.atk=SHOT[type][0]+.2;emit('cast',a,d);return true}
  a.atk=.7;emit(type,a,d);
  a.pend={t:type==='beam'?.8:.35,dmg,range,type,n:type==='flurry'?6:1};return true}
