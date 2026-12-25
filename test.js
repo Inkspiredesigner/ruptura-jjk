@@ -15,4 +15,9 @@ for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5)
  let r=3;for(let i=0;i<90;i++)r=turn(r,{...f,atk:.5},o,1,0,.016);assert(Math.cos(r)>.999,'mira no ataque');console.log('orientação ok')}
 {const{VOICE}=await import('./src/combat.js');for(const key of['q','e','r','f']){VOICE[key]=3;const a=fighter(0,-5),d=fighter(1,5);a.en=100;let t=0,at;const emit=x=>{if(x==='launch'||x==='domain')at=t};
   assert(act(a,d,key,emit));for(let i=0;i<200;i++){t+=.02;step(a,d,.02,emit)}assert(Math.abs(at-3)<.05,key+' '+at);delete VOICE[key]}console.log('sincronia ok')}
+{const{grow,WORLD}=await import('./src/combat.js');const a=fighter(0,-6),d=fighter(1,3),n=()=>{};a.en=100;assert(act(a,d,'t',n));assert(!act(a,d,'q',n));
+ const x=d.x;for(let i=0;i<60;i++){a.well.ix=1;a.well.iz=0;step(a,d,.02,n)}assert(a.well.x>-5);for(let i=0;i<100&&a.well;i++){a.well.ix=a.well.iz=0;step(a,d,.02,n)}assert(d.hp<200&&d.hp>175.9,'atrai '+d.hp);
+ for(let i=0;i<200;i++)step(a,d,.02,n);assert(!a.well);assert(grow({type:'orb',age:0})<grow({type:'orb',age:.5}));
+ const b=fighter(0,0),c=fighter(1,5);act(b,c,'atk',n);for(let i=0;i<20;i++)step(b,c,.02,n);assert.equal(c.hp,200,'longe não acerta');
+ WORLD.blocked=(x)=>x>1;const e=fighter(0,0),f=fighter(1,-8);e.ok=[0,0];e.dir={x:1,z:0};act(e,f,'dodge',n);for(let i=0;i<30;i++)step(e,f,.02,n);assert(e.x<=1,'parede');WORLD.blocked=null;{const g=fighter(0,-6),h=fighter(1,3);g.well={x:0,z:0,vx:0,vz:0,ix:0,iz:0,t:1,dealt:0};step(g,h,.1,n);assert(h.x<3&&h.pulled>0,'puxa')}console.log('núcleo, alcance e parede ok')}
 console.log('dois lutadores e IA ok')
