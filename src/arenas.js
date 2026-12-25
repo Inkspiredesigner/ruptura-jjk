@@ -20,7 +20,7 @@ export async function loadArena(url,size=60){
   for(const p of[a,b,d])if(p.y>.6&&p.y<1.8&&Math.hypot(p.x,p.z)<19&&Math.hypot(p.x,p.z)>16)cells.add(key(p.x,p.z))};
  for(const m of root.children){const P=m.geometry.attributes.position,I=m.geometry.index,n=I?I.count:P.count;
   for(let i=0;i<n;i+=3){[a,b,d].forEach((v,j)=>v.fromBufferAttribute(P,I?I.getX(i+j):i+j).applyMatrix4(m.matrixWorld));mark(a,b,d,0)}}
- return{root,blocked:(x,z)=>cells.has(key(x,z)),cells:cells.size}}
+ return{root,blocked:(x,z)=>cells.has(key(x,z)),cells:cells.size,list:[...cells]}}
 // dimensão cósmica do domínio
 export function cosmos(){
  const g=new THREE.Group(),spin=[],T={value:0},add=(o,x=0,y=0,z=0)=>{o.position.set(x,y,z);g.add(o);return o};
