@@ -13,6 +13,7 @@ import {send,leave as netLeave,lobby} from './net.js';
 import {VOICE} from './combat.js';
 import {destruction} from './destruct.js';
 import {forge} from './forge.js';
+import {loadSfx,sfx} from './sfx.js';
 import {FX} from './fx.js';
 const $=id=>document.getElementById(id),R=new THREE.WebGLRenderer({antialias:true});
 document.body.prepend(R.domElement);R.shadowMap.enabled=true;
@@ -46,13 +47,18 @@ let ac;function beep(f,d=.15,type='sawtooth'){const v=+$('vol').value;if(!v)retu
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 let freeze=0,swap=null,wellView=null;
 const say=m=>{$('msg').textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',2500)};
-function emit(type,a,d){const c=KITS[a.k].color;
+function emit(type,a,d){const vol=+$('vol').value;
+ const snd={hit:'punch',punch:'swoosh',dodge:'swoosh',cut:'slice'}[type]||type==='boom'&&(a.type==='reap'?'slice':'explosion')||type==='launch'&&'swoosh';if(snd)sfx(snd,vol);
+ if(type==='clash'){say('Disputa de domínios: '+KITS[a.k].name+' vence');fx.wave(0,0,0xffffff,19);fx.shake=1;return}
+ if(type==='broke'){say('Domínio quebrado!');fx.wave(a.x,a.z,0xffffff,14);fx.shake=.8;sfx('explosion',vol);return}
+ if(type==='heal'){beep(400,.6,'sine');return}
+ if(type==='healed'){say('Vida recuperada');fx.wave(a.x,a.z,0xffffff,6);fx.burst(a.x,1.2,a.z,0xffffff,200,4);fx.glow(a.x,1.2,a.z,0xffffff,2.5,.6);beep(900,.8,'sine');return}const c=KITS[a.k].color;
  if(type==='hit'){freeze=.06;const by=KITS[fighters[1-fighters.indexOf(a)]?.k??a.k].color;fx.glow(a.x,1.25,a.z,by,.6,.14);fx.dust(a.x,1.2,a.z,2,.18);fx.shake=.16;beep(150,.12,'square')}
  else if(type==='guard'){fx.shield(a.x,a.z,c,views[fighters.indexOf(a)].root.rotation.y);fx.glow(a.x,1.15,a.z,c,1.6,.25);beep(600,.1,'triangle')}
  else if(type==='punch')beep(260,.07,'triangle');
  else if(type==='dodge')for(let i=0;i<4;i++)fx.glow(a.x-a.dash.x*i*.04,1+i%2*.3,a.z-a.dash.z*i*.04,c,.7,.22+i*.06,2.2);
  else if(type==='cast'){beep(120,a.shot.t,'sine');if(a.shot.voice)speak(a.k+'_'+a.shot.key,+$('vol').value)}
- else if(type==='storm'){fx.area(a.x,a.z,3,1.4,0x8090c0);beep(1500,.45,'sine')}
+ else if(type==='storm'){const o=fighters[1-fighters.indexOf(d)];for(let k=.15;k<=1;k+=.12)ruin.burn(o.x+(a.x-o.x)*k,o.z+(a.z-o.z)*k,k*.45);for(let i=0;i<6;i++)ruin.burn(a.x+Math.cos(i)*2,a.z+Math.sin(i)*2,.5);fx.area(a.x,a.z,3,1.4,0x8090c0);beep(1500,.45,'sine')}
  else if(type==='cut'){for(let i=0;i<4;i++)fx.line(a.x+Math.random()*4-2,.4+Math.random()*2,a.z+Math.random()*4-2,1.6+Math.random()*2,Math.random()*6,Math.random()*3,.22,i%3?0xffffff:0x9fb4ff);ruin.slash(a.x+Math.random()*4-2,a.z+Math.random()*4-2,2.5);fx.shake=.18;beep(700+a.n*120,.06,'square');
   if(!a.n){fx.scar(a.x,a.z,yaw);ruin.crack(a.x,a.z,2.2);ruin.wall(a.x,a.z,Math.random()*6.28,2);fx.wave(a.x,a.z,0xffffff,5);fx.shake=.5}}
  else if(type==='rain'||type==='finale'){const end=type==='finale';for(let i=0;i<(end?40:5);i++){const r=Math.sqrt(Math.random())*17,g=Math.random()*6.28;ruin.slash(Math.cos(g)*r,Math.sin(g)*r,1+Math.random()*4)}
@@ -114,8 +120,8 @@ lobby({setup:()=>({arena:+$('arena').value,cells:+$('arena').value===2&&imported
   const pick=o=>o&&o.i!==undefined?fighters[o.i===me?0:1]:o;for(const[t,a,d]of m.ev)try{emit(t,pick(a),pick(d))}catch(e){console.warn(t,e)}},
  end:w=>{result=w<0?'Empate':w===me?'Vitória':'Derrota';over=2.6;$('banner').textContent=result;$('banner').hidden=false},
  quit:t=>{if(playing&&fighters.online)end(t);else $('result').textContent=t}});
-onkeydown=e=>{keys[e.code]=true;if(!playing)return;if(e.code==='KeyP'&&!fighters.online)paused=!paused,pauseVoices(paused),say(paused?'Pausado':'');if(e.code==='KeyM'){netLeave();return end('')};
- if(fighters.online&&e.code==='KeyP')return;const k={Space:'dodge',KeyQ:'q',KeyE:'e',KeyR:'r',KeyT:'t',KeyF:'f'}[e.code];if(k&&!paused){e.preventDefault();action(k)}};
+onkeydown=e=>{keys[e.code]=true;if(!playing)return;if(fighters[0].qte&&/^Key[WASDJK]$/.test(e.code)){if(!e.repeat)action('qte:'+e.code[3]);return}if(e.code==='KeyP'&&!fighters.online)paused=!paused,pauseVoices(paused),say(paused?'Pausado':'');if(e.code==='KeyM'){netLeave();return end('')};
+ if(fighters.online&&e.code==='KeyP')return;const k={Space:'dodge',KeyQ:'q',KeyE:'e',KeyR:'r',KeyT:'t',KeyH:'h',KeyF:'f'}[e.code];if(k&&!paused){e.preventDefault();action(k)}};
 onkeyup=e=>keys[e.code]=false;
 R.domElement.onmousedown=e=>{if(!playing)return;if(!document.pointerLockElement)R.domElement.requestPointerLock?.();if(e.button===0&&!paused)action('atk');if(e.button===2)keys.guard=true};
 onmouseup=e=>{if(e.button===2)keys.guard=false};oncontextmenu=e=>e.preventDefault();
@@ -132,7 +138,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   p.block=!cine&&!!keys.guard&&p.stun<=0&&!p.shot&&!p.seq;
   const fwd=!!keys.KeyW-!!keys.KeyS,side=!!keys.KeyD-!!keys.KeyA,s=Math.sin(yaw),c=Math.cos(yaw);
   const ix=-s*fwd+c*side,iz=-c*fwd-s*side,il=Math.hypot(ix,iz);p.dir=il?{x:ix/il,z:iz/il}:null;
-  if(p.well){if(il)p.well.auto=false;if(!p.well.auto){p.well.ix=il?ix/il:0;p.well.iz=il?iz/il:0}}else if(il&&!cine)move(p,ix,iz,dt);
+  if(p.well){if(il)p.well.auto=false;if(!p.well.auto){p.well.ix=il?ix/il:0;p.well.iz=il?iz/il:0}}else if(il&&!p.cine)move(p,ix,iz,dt);
   if(fighters.training){p.en=100;q.hp=Math.max(q.hp,50)}else{think(q,p,dt,$('diff').value,emit);if(!cine)time-=dt}
   step(p,q,dt,emit);step(q,p,dt,emit);}
   cine=fighters.find(f=>f.cine);
@@ -143,13 +149,17 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
    if(f.k&&f.cast&&f.atk>.25)fx.burst(f.hand.x,f.hand.y,f.hand.z,f.cast==='e'||f.cast==='f'?0xff7a12:0xffffff,4,1,true);
    $('hp'+i).style.width=f.hp/2+'%';$('en'+i).style.width=f.en+'%'});
   drawShots(cine?0:dt);
+  for(const f of fighters)if(f.heal){const k=f.heal.p;if(Math.random()<.6)fx.burst(f.x+(Math.random()-.5),Math.random()*2,f.z+(Math.random()-.5),0xffffff,1+k*3|0,.5);if(Math.random()<dt*(5+k*8))fx.glow(f.x,1,f.z,0xffffff,1.1+k*.6,.3,.7)}
+  const hl=p.heal,q2=p.qte;$('heal').textContent=hl?'Recuperação (acerte golpes)':p.healCd>0?`H recarga ${Math.ceil(p.healCd)}s`:p.hp<=40?'H: recuperar vida':'';$('healbar').hidden=!hl;if(hl)$('healbar').firstChild.style.width=hl.p*100+'%';
+  $('qte').hidden=!q2;if(q2)$('qte').innerHTML=`<p>Quebre o domínio · ${Math.max(0,q2.t).toFixed(1)}s</p>`+[...q2.s].map((c,i)=>`<b class="${i<q2.i?'ok':i===q2.i?'now':''}">${c}</b>`).join('');
   if(cine?.cine.key==='r'&&!cine.k){const v=views[fighters.indexOf(cine)],[m,gap]=v.between(sp),g=Math.min(1,(1-cine.cine.t/cine.cine.dur)*1.3);
    prism??=fx.projectile('lance');prism.set(m,Math.max(.03,g*Math.min(.3,gap*.5)),dt,false,v.root.rotation.y);lamps[0].color.set(0x8a40ff);lamps[0].position.copy(m);lamps[0].intensity=3+8*g}
   else if(prism){prism.remove();prism=null}
   if(!cine)fx.hold(false);document.body.classList.toggle('cine',!!cine);
-  if((trail+=dt)>.09){trail=0;for(const f of fighters){const s=f.shot;if(s?.live&&(s.type==='lance'||s.type==='reap'))ruin.slash(s.x,s.z,1.6,Math.atan2(s.vz,s.vx));const w=f.well;if(w&&Math.random()<.35)ruin.crack(w.x,w.z,1)}}
+  if((trail+=dt)>.09){trail=0;for(const f of fighters){const s=f.shot;if(s?.live&&s.type==='lance')ruin.dig(s.x,s.z,1.4);if(s?.live&&s.type==='reap')ruin.slash(s.x,s.z,1.6,Math.atan2(s.vz,s.vx));const w=f.well;if(w&&Math.random()<.35)ruin.crack(w.x,w.z,1)}}
   const caster=fighters.find(f=>f.dom>0&&!f.k);if(!!caster!==!!swap)warp2(!!caster);
-  const w=fighters.find(f=>f.well)?.well;
+  const w=fighters.find(f=>f.well)?.well||fighters.find(f=>f.shot?.live&&f.shot.type==='orb')?.shot;
+  if(w){ruin.suck(w.x,w.z,7,dt);fx.burst(w.x,1,w.z,0x3a7bff,3,3,true)}
   if(w){wellView??=fx.projectile('orb');sp.set(w.x,1.3,w.z);wellView.set(sp,1.1,dt,true);
    for(let i=0;i<8;i++){const g=Math.random()*6.283,r=3+Math.random()*6;fx.burst(w.x+Math.cos(g)*r,Math.random()*2,w.z+Math.sin(g)*r,0x3a7bff,1,r/3,true)}
    if(Math.random()<.08)fx.wave(w.x,w.z,0x17307a,5);sp.project(cam);if(sp.z<1){warp.uniforms.c.value.set(sp.x*.5+.5,sp.y*.5+.5);warp.uniforms.s.value=.03}}
@@ -173,8 +183,8 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   hud(p);
   if(!fighters.training&&!fighters.online&&(p.hp<=0||q.hp<=0||time<=0)){result=p.hp===q.hp?'Empate':p.hp>q.hp?'Vitória':'Derrota';over=2.6;$('banner').textContent=result;$('banner').hidden=false}
  }else{const t=clock.elapsedTime;cam.position.set(Math.sin(t*.1)*14,6,Math.cos(t*.1)*14);cam.lookAt(0,1,0);if(Math.random()<.3)fx.burst((Math.random()-.5)*16,Math.random()*4,(Math.random()-.5)*16,KITS[Math.random()<.5?0:1].color,3,.6)}
- const vd=playing&&fighters.find(f=>f.k&&(f.dom>0||f.cine?.key==='f'));runForge(playing&&fighters.some(f=>f.cine&&f!==vd)?0:dt,!!vd,vd&&vd.dom>0?(vd.dom<=1.2?2600:700):0);ruin.update(!space.g.visible);
+ const vd=playing&&fighters.find(f=>f.k&&(f.dom>0||f.cine?.key==='f'));runForge(playing&&fighters.some(f=>f.cine&&f!==vd)?0:dt,!!vd,vd&&vd.dom>0?(vd.dom<=1.2?2600:700):0);ruin.flames(fx,playing&&fighters.some(f=>f.cine)?0:dt);ruin.update(!space.g.visible);
  if(space.g.visible)space.update(clock.elapsedTime,dt);
  fx.update(dt);bloom.enabled?comp.render():R.render(scene,cam)}
 resize();buildArena(0);loop();
-Promise.all([loadAll(say),loadVoices(),loadArena('models/arenas/arena.glb').then(a=>imported=a).catch(()=>say('Arena importada não carregou'))]).then(()=>{$('play').disabled=$('train').disabled=false;$('result').textContent=''}).catch(e=>$('result').textContent='Falha ao carregar animações: '+e.message);
+Promise.all([loadAll(say),loadVoices(),loadSfx(),loadArena('models/arenas/arena.glb').then(a=>imported=a).catch(()=>say('Arena importada não carregou'))]).then(()=>{$('play').disabled=$('train').disabled=false;$('result').textContent=''}).catch(e=>$('result').textContent='Falha ao carregar animações: '+e.message);
