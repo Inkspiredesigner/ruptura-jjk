@@ -23,12 +23,12 @@ new WebSocketServer({server:web,path:'/ws',maxPayload:64e3}).on('connection',ws=
  ws.on('close',()=>{const s=R?.p[i];if(!s||s.ws!==ws||!rooms.has(R.code))return;s.ws=null;send(R.p[1-i],{t:'lost'});const room=R,n=i;s.timer=setTimeout(()=>drop(room,n),10000)})});
 const DT=1/30;
 setInterval(()=>{for(const R of rooms.values()){if(!R.f||R.p.some(p=>!p?.ws))continue;
- WORLD.blocked=R.saved?null:R.blocked;for(const k of'qerf'){delete VOICE[k];if(R.voice[k]>0)VOICE[k]=Math.min(8,R.voice[k])}
+ WORLD.blocked=R.saved?null:R.blocked;for(const k of['0_q','0_e','1_q','1_e']){delete VOICE[k];if(R.voice[k]>0)VOICE[k]=Math.min(8,R.voice[k])}
  const f=R.f,ev=[],enc=o=>{const n=f.indexOf(o);return n>=0?{i:n}:o},emit=(t,a,d)=>ev.push([t,enc(a),enc(d)]);
  f.forEach((a,n)=>{const d=f[1-n],p=R.p[n],{x,z,block}=p.in,l=Math.hypot(x,z);a.dir=l?{x:x/l,z:z/l}:null;a.block=!!block&&a.stun<=0&&!a.shot&&!a.seq;
-  for(const k of p.acts.splice(0))act(a,d,k,emit);
+  const acts=p.acts.splice(0);if(a.cine||d.cine)return;for(const k of acts)act(a,d,k,emit);
   if(a.well){if(l)a.well.auto=false;if(!a.well.auto){a.well.ix=l?x/l:0;a.well.iz=l?z/l:0}}else if(l)move(a,x,z,DT)});
- step(f[0],f[1],DT,emit);step(f[1],f[0],DT,emit);R.time-=DT;
+ step(f[0],f[1],DT,emit);step(f[1],f[0],DT,emit);if(!f.some(a=>a.cine))R.time-=DT;
  const glass=f.some(a=>a.dom>0&&!a.k);if(glass&&!R.saved)R.saved=f.map(a=>[a.x,a.z]);else if(!glass&&R.saved){f.forEach((a,n)=>{[a.x,a.z]=R.saved[n];a.ok=null});R.saved=null}
  all(R,{t:'s',f,time:R.time,ev});
  if(f[0].hp<=0||f[1].hp<=0||R.time<=0){all(R,{t:'end',win:f[0].hp===f[1].hp?-1:f[0].hp>f[1].hp?0:1});R.f=null;R.p.forEach(p=>p.ready=false);lobby(R)}}},1000*DT);
