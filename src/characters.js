@@ -15,7 +15,7 @@ export async function loadAll(warn){
  const f=new FBXLoader(),[box,re]=await Promise.all(['Boxing','Reaction'].map(n=>f.loadAsync(`models/anim/${n}.fbx`)));
  
  const unique=o=>{const seen={};o.traverse(b=>{if(!b.isBone)return;const n=b.name;if(seen[n])b.name=n+'_dup'+seen[n]++;else seen[n]=1})};unique(box);
- extra=await Promise.all([['Hook_Punch',/Hand$/],['Martelo_2',/Foot$/]].map(async([n,re])=>{const o=await f.loadAsync(`models/anim/${n}.fbx`);unique(o);return{obj:o,clip:o.animations[0],at:contact(o,o.animations[0],re)}}).map(p=>p.catch(()=>null)));
+ extra=await Promise.all([['Hook_Punch',/Hand$/],['Martelo_2',/Foot$/],['Knee_Jabs_To_Uppercut',/Hand$/],['Armada',/Foot$/],['Dodging',/Head$/]].map(async([n,re])=>{const o=await f.loadAsync(`models/anim/${n}.fbx`);unique(o);return{obj:o,clip:o.animations[0],at:contact(o,o.animations[0],re)}}).map(p=>p.catch(()=>null)));
  base={obj:box,attack:box.animations[0],hit:re.animations[0]};
  await Promise.all(CONFIG.map((c,i)=>new GLTFLoader().loadAsync(c.url).then(g=>cache[i]=g).catch(()=>warn(`Modelo ausente ou inválido: ${c.url}. Usando o humanoide.`))))}
 const V=(a)=>new THREE.Vector3(...a).normalize(),Q=()=>new THREE.Quaternion();
@@ -64,7 +64,7 @@ function library(sk,g){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
  const punch=(s,z)=>({...G,[s+'Arm']:[0,-.05,1],[s+'ForeArm']:[0,0,1],Spine:[0,1,z]});
  [['Right',.18],['Left',.22],['Right',.38]].forEach(([s,z],i)=>C['attack'+(i+1)]=pose('attack'+(i+1),[0,.32,.52,1],[G,punch(s,z),punch(s,z),G]));
  // gancho (2º golpe) e martelo (3º): recorta em torno do contato e encaixa nos tempos do combate
- [[0,'attack2',.18,.46,.35,.4],[1,'attack3',.28,.66,.55,.55]].forEach(([i,n,hitAt,dur,lead,tail])=>{const e=extra[i];if(!e)return;const full=retarget(sk,n,e.clip,e.obj),t0=Math.max(0,e.at-lead),N=Math.round(dur*60),times=[...Array(N+1)].map((_,j)=>j/N*dur);
+ [[0,'attack2',.18,.46,.35,.4],[1,'attack3',.28,.66,.55,.55],[2,'attack4',.24,.55,.45,.45],[3,'attack5',.3,.7,.6,.55],[4,'dodge',.17,.35,.45,.45]].forEach(([i,n,hitAt,dur,lead,tail])=>{const e=extra[i];if(!e)return;const full=retarget(sk,n,e.clip,e.obj),t0=Math.max(0,e.at-lead),N=Math.round(dur*60),times=[...Array(N+1)].map((_,j)=>j/N*dur);
   C[n]=new THREE.AnimationClip(n,dur,full.tracks.map(tr=>{const it=tr.createInterpolant(),out=[];for(const t of times){const s=t<hitAt?t0+(e.at-t0)*t/hitAt:e.at+tail*(t-hitAt)/(dur-hitAt);out.push(...it.evaluate(Math.min(s,e.clip.duration)))}return new THREE.QuaternionKeyframeTrack(tr.name,times,out)}))});
  C.hit=retarget(sk,'hit',base.hit);return C}
 const libs={};
@@ -85,7 +85,7 @@ export function make(k,color,mode){
   const ch=st.cine?st.cine:st.shot&&!st.shot.live&&st.shot.dur>.1?st.shot:st.well?{t:0,dur:1}:st.seq,walking=st.moving&&st.hp>0&&st.stun<=.12&&!(st.dodge>0),gait=st.speed<4?'walk':'run';
   const cn=st.k?st.cast&&st.cast+'v':st.cast==='e'?'eL':st.cast==='r'?'rl':st.cast;
   let n=st.hp<=0?'dead':ch?cn:st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?cn||'attack'+(st.combo||1):st.block?'guard':walking?gait:'idle';
-  cu=swap(U,n,cu);cl=swap(L,walking&&n!=='attack3'?gait:n,cl);
+  cu=swap(U,n,cu);cl=swap(L,walking&&!/attack[345]/.test(n)?gait:n,cl);
   // direção das pernas em relação ao corpo (andar de lado ou de costas)
   let rel=0,back=false;if(walking){rel=Math.atan2(st.vx||0,st.vz||0)-root.rotation.y;rel=Math.atan2(Math.sin(rel),Math.cos(rel));if(Math.abs(rel)>1.75){back=true;rel-=Math.sign(rel)*Math.PI}rel=Math.max(-1.1,Math.min(1.1,rel))}
   twist+=(rel-twist)*Math.min(1,dt*12);
