@@ -51,17 +51,17 @@ function emit(type,a,d){const c=KITS[a.k].color;
  else if(type==='guard'){fx.shield(a.x,a.z,c,views[fighters.indexOf(a)].root.rotation.y);fx.glow(a.x,1.15,a.z,c,1.6,.25);beep(600,.1,'triangle')}
  else if(type==='punch')beep(260,.07,'triangle');
  else if(type==='dodge')for(let i=0;i<4;i++)fx.glow(a.x-a.dash.x*i*.04,1+i%2*.3,a.z-a.dash.z*i*.04,c,.7,.22+i*.06,2.2);
- else if(type==='cast'){beep(a.shot.type==='lance'?60:120,a.shot.t,'sine');if(!a.k)speak(a.shot.key,+$('vol').value)}
+ else if(type==='cast'){beep(120,a.shot.t,'sine');if(a.shot.voice)speak(a.k+'_'+a.shot.key,+$('vol').value)}
  else if(type==='storm'){fx.area(a.x,a.z,3,1.4,0x8090c0);beep(1500,.45,'sine')}
  else if(type==='cut'){for(let i=0;i<4;i++)fx.line(a.x+Math.random()*4-2,.4+Math.random()*2,a.z+Math.random()*4-2,1.6+Math.random()*2,Math.random()*6,Math.random()*3,.22,i%3?0xffffff:0x9fb4ff);ruin.slash(a.x+Math.random()*4-2,a.z+Math.random()*4-2,2.5);fx.shake=.18;beep(700+a.n*120,.06,'square');
   if(!a.n){fx.scar(a.x,a.z,yaw);ruin.crack(a.x,a.z,2.2);ruin.wall(a.x,a.z,Math.random()*6.28,2);fx.wave(a.x,a.z,0xffffff,5);fx.shake=.5}}
  else if(type==='rain'||type==='finale'){const end=type==='finale';for(let i=0;i<(end?40:5);i++){const r=Math.sqrt(Math.random())*17,g=Math.random()*6.28;ruin.slash(Math.cos(g)*r,Math.sin(g)*r,1+Math.random()*4)}
   for(let i=0;i<(end?14:2);i++)ruin.wall(0,0,Math.random()*6.28,1+Math.random()*2);ruin.props(Math.random()*44-22,Math.random()*44-22,7);ruin.rubble(Math.random()*24-12,Math.random()*24-12,1,end?40:3);
   fx.shake=end?1.2:.25;beep(end?60:900+Math.random()*900,end?1.3:.09,end?'sawtooth':'square');if(end){fx.wave(0,0,0xff5a18,19);fx.dust(0,.4,0,12,3)}}
- else if(type==='well'){speak('q',+$('vol').value);beep(70,1.2)}
+ else if(type==='well'){beep(70,1.2)}
  else if(type==='absorb'){fx.burst(a.x,1.2,a.z,0x3a7bff,4,3,true);fx.shake=.12}
  else if(type==='wellEnd'){wreck(a.x,a.z,2.2);fx.wave(a.x,a.z,0x1e5bff,7);fx.burst(a.x,1.2,a.z,0x9fd0ff,160,7);fx.shake=.4;beep(60,.6)}
- else if(type==='domainCast'){if(!a.k)speak('f',+$('vol').value);beep(50,a.seq.t,'sine')}
+ else if(type==='cine'){say(a.cine.key==='f'?KITS[a.k].domain[0]:KITS[a.k].skills.r[0]);beep(50,a.cine.dur,'sine');fx.hold(true)}
  else if(type==='launch')beep(a.shot.type==='lance'?1400:700,.35);
  else if(type==='boom'){wreck(a.x,a.z,a.type==='lance'?3.2:a.type==='nova'?2:1.1);
   const col={reap:0xffffff,orb:0x1e5bff,nova:0xff1a2a,lance:0x9b30ff,ember:0xff7a12}[a.type],big=a.type==='lance';
@@ -95,7 +95,8 @@ function warp2(on){const f=$('flash');f.style.opacity=1;setTimeout(()=>f.style.o
  space.g.visible=on;arena.visible=!on;scene.fog=on?null:swap.fog;WORLD.blocked=on?null:swap.blocked;if(on)yaw=0;else swap=null}
 function leave(){if(swap){space.g.visible=false;arena.visible=true;scene.fog=swap.fog;swap=null}wellView?.remove();wellView=null;$('flash').style.opacity=0}
 let snap=null,me=0,sent=0;
-function start(training,online){ruin.reset();hush();leave();shots.forEach((s,i)=>{s?.v.remove();shots[i]=null});warp.uniforms.s.value=0;
+let prism=null;
+function start(training,online){prism?.remove();prism=null;fx.hold(false);document.body.classList.remove('cine');ruin.reset();hush();leave();shots.forEach((s,i)=>{s?.v.remove();shots[i]=null});warp.uniforms.s.value=0;
  const k=online?online.chars[online.me]:+$('char').value;views?.forEach(v=>scene.remove(v.root));buildArena(online?online.arena:+$('arena').value);
  fighters=[fighter(k,-4),fighter(1-k,4)];if(online){me=online.me;snap=null;fighters=[fighter(k,me?4:-4),fighter(online.chars[1-me],me?-4:4)];fighters.online=true}views=fighters.map(f=>{const v=make(f.k,KITS[f.k].color,$('skin').value);scene.add(v.root);return v});
  WORLD.blocked=real===2&&imported?imported.blocked:null;for(const f of fighters){for(let r=0;r<15&&WORLD.blocked?.(f.x,f.z);r+=.5)f.z=r*(r*2%2?-1:1);clamp(f)}
@@ -126,20 +127,26 @@ const clock=new THREE.Clock(),look=new THREE.Vector3(),want=new THREE.Vector3(),
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.1);if(paused)return;if(freeze>0){freeze-=dt;return}
  if(playing&&over){over-=dt;views.forEach((v,i)=>{const f=fighters[i];f.stun=f.atk=f.dodge=0;f.moving=f.block=false;v.update(dt,f)});if(over<=0){over=0;$('banner').hidden=true;end(result)}}
  else if(playing){const[p,q]=fighters,old=fighters.map(f=>[f.x,f.z]);
+  let cine=fighters.find(f=>f.cine);
   if(fighters.online)netFrame(dt);else{
-  p.block=!!keys.guard&&p.stun<=0&&!p.shot&&!p.seq;
+  p.block=!cine&&!!keys.guard&&p.stun<=0&&!p.shot&&!p.seq;
   const fwd=!!keys.KeyW-!!keys.KeyS,side=!!keys.KeyD-!!keys.KeyA,s=Math.sin(yaw),c=Math.cos(yaw);
   const ix=-s*fwd+c*side,iz=-c*fwd-s*side,il=Math.hypot(ix,iz);p.dir=il?{x:ix/il,z:iz/il}:null;
-  if(p.well){if(il)p.well.auto=false;if(!p.well.auto){p.well.ix=il?ix/il:0;p.well.iz=il?iz/il:0}}else if(il)move(p,ix,iz,dt);
-  if(fighters.training){p.en=100;q.hp=Math.max(q.hp,50)}else{think(q,p,dt,$('diff').value,emit);time-=dt}
+  if(p.well){if(il)p.well.auto=false;if(!p.well.auto){p.well.ix=il?ix/il:0;p.well.iz=il?iz/il:0}}else if(il&&!cine)move(p,ix,iz,dt);
+  if(fighters.training){p.en=100;q.hp=Math.max(q.hp,50)}else{think(q,p,dt,$('diff').value,emit);if(!cine)time-=dt}
   step(p,q,dt,emit);step(q,p,dt,emit);}
+  cine=fighters.find(f=>f.cine);
   fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];const m=1-Math.exp(-18*dt);f.vx=(f.vx||0)+((f.x-old[i][0])/dt-(f.vx||0))*m;f.vz=(f.vz||0)+((f.z-old[i][1])/dt-(f.vz||0))*m;f.speed=Math.hypot(f.vx,f.vz);f.moving=f.speed>(f.moving?.7:1.4);
-   v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);v.update(dt,f);
+   v.root.position.x=f.x;v.root.position.z=f.z;v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);if(cine)f.moving=false;v.update(!cine||f===cine?dt:0,f);
    if(f.block&&Math.random()<dt*6)fx.shield(f.x,f.z,KITS[f.k].color,v.root.rotation.y);if(f.cast&&f.atk>.4&&!(f.dom>0&&!f.k)||f.dom>0&&f.k)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
-   f.hand=v.hand(hp,f.k===0&&f.cast==='e').clone();
+   f.hand=f.k===0&&f.cast==='r'?v.between(hp)[0].clone():v.hand(hp,f.k===0&&f.cast==='e').clone();
    if(f.k&&f.cast&&f.atk>.25)fx.burst(f.hand.x,f.hand.y,f.hand.z,f.cast==='e'||f.cast==='f'?0xff7a12:0xffffff,4,1,true);
    $('hp'+i).style.width=f.hp/2+'%';$('en'+i).style.width=f.en+'%'});
-  drawShots(dt);
+  drawShots(cine?0:dt);
+  if(cine?.cine.key==='r'&&!cine.k){const v=views[fighters.indexOf(cine)],[m,gap]=v.between(sp),g=Math.min(1,(1-cine.cine.t/cine.cine.dur)*1.3);
+   prism??=fx.projectile('lance');prism.set(m,Math.max(.03,g*Math.min(.3,gap*.5)),dt,false,v.root.rotation.y);lamps[0].color.set(0x8a40ff);lamps[0].position.copy(m);lamps[0].intensity=3+8*g}
+  else if(prism){prism.remove();prism=null}
+  if(!cine)fx.hold(false);document.body.classList.toggle('cine',!!cine);
   if((trail+=dt)>.09){trail=0;for(const f of fighters){const s=f.shot;if(s?.live&&(s.type==='lance'||s.type==='reap'))ruin.slash(s.x,s.z,1.6,Math.atan2(s.vz,s.vx));const w=f.well;if(w&&Math.random()<.35)ruin.crack(w.x,w.z,1)}}
   const caster=fighters.find(f=>f.dom>0&&!f.k);if(!!caster!==!!swap)warp2(!!caster);
   const w=fighters.find(f=>f.well)?.well;
@@ -160,12 +167,13 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   want.set(look.x+Math.sin(yaw)*far,1.5+far*(.15+.27*zw),look.z+Math.cos(yaw)*far);
   if(Math.hypot(want.x-q.x,want.z-q.z)<1.6)want.y+=1.5;
   if(WORLD.blocked)for(let k=.15;k<=1;k+=.05)if(WORLD.blocked(look.x+(want.x-look.x)*k,look.z+(want.z-look.z)*k)){want.y+=(1-k)*far;break}
+  if(cine){const i=fighters.indexOf(cine),yr=views[i].root.rotation.y,g=1-cine.cine.t/cine.cine.dur,an=yr+.9-g*.7,r=3.6-g*1.1;want.set(cine.x+Math.sin(an)*r,1.5+g*.3,cine.z+Math.cos(an)*r);look.set(cine.x,1.25,cine.z)}
   cam.position.lerp(want,soft);cam.lookAt(look);cam.position.x+=(Math.random()-.5)*fx.shake*.3;cam.position.y+=(Math.random()-.5)*fx.shake*.3;
   $('time').textContent=fighters.training?'∞':Math.ceil(time);$('combo').textContent=p.combo>1&&p.ct>0?p.combo+' golpes':'';
   hud(p);
   if(!fighters.training&&!fighters.online&&(p.hp<=0||q.hp<=0||time<=0)){result=p.hp===q.hp?'Empate':p.hp>q.hp?'Vitória':'Derrota';over=2.6;$('banner').textContent=result;$('banner').hidden=false}
  }else{const t=clock.elapsedTime;cam.position.set(Math.sin(t*.1)*14,6,Math.cos(t*.1)*14);cam.lookAt(0,1,0);if(Math.random()<.3)fx.burst((Math.random()-.5)*16,Math.random()*4,(Math.random()-.5)*16,KITS[Math.random()<.5?0:1].color,3,.6)}
- const vd=playing&&fighters.find(f=>f.k&&(f.dom>0||f.seq));runForge(dt,!!vd,vd&&vd.dom>0?(vd.dom<=1.2?2600:700):0);ruin.update(!space.g.visible);
+ const vd=playing&&fighters.find(f=>f.k&&(f.dom>0||f.cine?.key==='f'));runForge(playing&&fighters.some(f=>f.cine&&f!==vd)?0:dt,!!vd,vd&&vd.dom>0?(vd.dom<=1.2?2600:700):0);ruin.update(!space.g.visible);
  if(space.g.visible)space.update(clock.elapsedTime,dt);
  fx.update(dt);bloom.enabled?comp.render():R.render(scene,cam)}
 resize();buildArena(0);loop();
