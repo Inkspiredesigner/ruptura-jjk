@@ -58,6 +58,7 @@ export class FX{
   this.wave(x,z,0xff8a20,7);this.debris(x,1,z,0xffa030,14);this.burst(x,1,z,0xffb040,110,7);this.light.color.set(0xff6a10);this.light.position.set(x,2,z);this.light.intensity=30}
  area(x,z,r,life,color){this.solid(this.disc,color,x,.06,z,life,(o,k)=>{o.rotation.x=-1.571;o.scale.setScalar(r*(.3+.7*k));o.material.opacity=.15+.35*k});this.solid(this.ring,color,x,.1,z,life,(o)=>{o.rotation.x=1.571;o.scale.setScalar(r)})}
  hammer(x,z){const m=this.solid(this.bar,0x3a1408,x,9,z,.8,(o,k)=>{o.position.y=9-8.4*k*k*k;o.rotation.y=k*2},false);m?.scale.set(1.8,1.1,1.1)}
+ dust(x,y,z,n,size=.6){while(n--){const dx=Math.random()-.5,dz=Math.random()-.5;this.solid(this.ball,0x6a5a4c,x,y,z,.7+Math.random()*.5,(o,k)=>{o.position.set(x+dx*(.4+k*2)*size*2,y+k*size,z+dz*(.4+k*2)*size*2);o.scale.setScalar(size*(.4+k));o.material.opacity=.4*(1-k)},false)}}
  ray(x,y,z){const p=[new THREE.Vector3(x,y,z)];for(let i=0;i<6;i++)p.push(p[i].clone().add(new THREE.Vector3(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1)));
   const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0xffffff,transparent:true}));this.s.add(l);setTimeout(()=>{this.s.remove(l);l.geometry.dispose();l.material.dispose()},120)}
  orb(x,z,c,size,life,to){this.add(this.ball,c,x,1.2,z,life,(o,k)=>{o.scale.setScalar(size*Math.min(1,k*3));o.rotation.y+=.1;
