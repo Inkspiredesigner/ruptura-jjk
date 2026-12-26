@@ -21,4 +21,9 @@ for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5)
  const b=fighter(0,0),c=fighter(1,5);act(b,c,'atk',n);for(let i=0;i<20;i++)step(b,c,.02,n);assert.equal(c.hp,200,'longe não acerta');
  WORLD.blocked=(x)=>x>1;const e=fighter(0,0),f=fighter(1,-8);e.ok=[0,0];e.dir={x:1,z:0};act(e,f,'dodge',n);for(let i=0;i<30;i++)step(e,f,.02,n);assert(e.x<=1,'parede');WORLD.blocked=null;{const g=fighter(0,-6),h=fighter(1,3);g.well={x:0,z:0,vx:0,vz:0,ix:0,iz:0,t:1,dealt:0};step(g,h,.1,n);assert(h.x<3&&h.pulled>0,'puxa')}console.log('núcleo, alcance e parede ok')}
 for(const moving of[false,true]){const a=fighter(0,-4),d=fighter(1,4),n=()=>{};a.en=100;act(a,d,'t',n);let min=99;for(let i=0;i<80&&a.well;i++){if(moving)think(d,a,.025,'dificil',n);step(a,d,.025,n);step(d,a,.025,n);if(a.well)min=Math.min(min,Math.hypot(d.x-a.well.x,d.z-a.well.z))}assert(min<1.3,'T sem tocar em nada '+min)}console.log('T puxa o Voraz, parado e com IA')
+{const run=(a,d,s,f)=>{for(let i=0;i<s/.02;i++){f?.();step(a,d,.02,()=>{})}};
+ let a=fighter(1,-4),d=fighter(0,4);a.en=100;act(a,d,'r',()=>{});run(a,d,2.5);assert(Math.abs(d.hp-166)<.1,'lâminas '+d.hp);
+ a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'r',()=>{});d.z=9;d.x=-9;run(a,d,.6);assert(d.hp===200,'fora da área');
+ a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'e',()=>{});run(a,d,.8);d.z=2.5;run(a,d,1.5);assert.equal(d.hp,191,'explosão em área');
+ a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'f',()=>{});run(a,d,9);assert(d.hp<=164&&d.hp>=146,'forja '+d.hp);assert(!a.erupt&&a.dom<=0);console.log('poderes do Voraz ok')}
 console.log('dois lutadores e IA ok')
