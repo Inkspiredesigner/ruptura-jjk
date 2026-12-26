@@ -53,6 +53,8 @@ function emit(type,a,d){const vol=+$('vol').value;
  if(type==='broke'){say('Domínio quebrado!');fx.wave(a.x,a.z,0xffffff,14);fx.shake=.8;sfx('explosion',vol);return}
  if(type==='cancel'){say('Cena interrompida!');fx.wave(a.x,a.z,0xff3050,5);fx.shake=.6;return}
  if(type==='leap'){fx.wave(a.x,a.z,KITS[a.k].color,3);fx.dust(a.x,.2,a.z,6,.3);sfx('swoosh',vol);return}
+ if(type==='grab'){fx.glow(a.x,1.2+(a.y||0),a.z,KITS[d.k].color,1.6,.25);fx.shake=.4;sfx('punch',vol);return}
+ if(type==='opening'){say(a===fighters[0]?'ABERTURA! R ou F':'Desequilibrado!');fx.wave(d.x,d.z,0xffe45a,2.5);fx.shake=.35;return}
  if(type==='heal'){beep(400,.6,'sine');return}
  if(type==='healed'){say('Vida recuperada');fx.wave(a.x,a.z,0xffffff,6);fx.burst(a.x,1.2,a.z,0xffffff,200,4);fx.glow(a.x,1.2,a.z,0xffffff,2.5,.6);beep(900,.8,'sine');return}const c=KITS[a.k].color;
  if(type==='hit'){freeze=.06;const by=KITS[fighters[1-fighters.indexOf(a)]?.k??a.k].color;fx.glow(a.x,1.25,a.z,by,.6,.14);fx.dust(a.x,1.2,a.z,2,.18);fx.shake=.16;beep(150,.12,'square')}
@@ -153,6 +155,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
    $('tx'+i).textContent=`${Math.ceil(f.hp)}/200 · EN ${Math.floor(f.en)}`;$('pp'+i).dataset.n=f.dom>0?'dom':Math.floor(f.en/20);
    $('hp'+i).style.width=f.hp/2+'%';$('en'+i).style.width=f.en+'%'});
   drawShots(dt);
+  for(const f of fighters)if(f.cine?.key==='f'&&Math.floor(f.cine.t*3)!==Math.floor((f.cine.t+dt)*3)){fx.wave(f.x,f.z,KITS[f.k].color,3+(f.cine.dur-f.cine.t)*3);fx.shake=.12}
   for(const f of fighters)if(f.heal){const k=f.heal.p;if(Math.random()<.6)fx.burst(f.x+(Math.random()-.5),Math.random()*2,f.z+(Math.random()-.5),0xffffff,1+k*3|0,.5);if(Math.random()<dt*(5+k*8))fx.glow(f.x,1,f.z,0xffffff,1.1+k*.6,.3,.7)}
   const hl=p.heal,q2=p.qte;$('heal').textContent=hl?'Recuperação (acerte golpes)':p.healCd>0?`H recarga ${Math.ceil(p.healCd)}s`:p.hp<=40?'H: recuperar vida':'';$('healbar').hidden=!hl;if(hl)$('healbar').firstChild.style.width=hl.p*100+'%';
   $('qte').hidden=!q2;if(q2)$('qte').innerHTML=`<p>Quebre o domínio · ${Math.max(0,q2.t).toFixed(1)}s</p>`+[...q2.s].map((c,i)=>`<b class="${i<q2.i?'ok':i===q2.i?'now':''}">${c}</b>`).join('');
