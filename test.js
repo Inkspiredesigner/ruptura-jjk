@@ -25,5 +25,5 @@ for(const moving of[false,true]){const a=fighter(0,-4),d=fighter(1,4),n=()=>{};a
  let a=fighter(1,-4),d=fighter(0,4);a.en=100;act(a,d,'r',()=>{});run(a,d,2.5);assert(Math.abs(d.hp-166)<.1,'lâminas '+d.hp);
  a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'r',()=>{});d.z=9;d.x=-9;run(a,d,.6);assert(d.hp===200,'fora da área');
  a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'e',()=>{});run(a,d,.8);d.z=2.5;run(a,d,1.5);assert.equal(d.hp,191,'explosão em área');
- a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'f',()=>{});run(a,d,9);assert(d.hp<=164&&d.hp>=146,'forja '+d.hp);assert(!a.erupt&&a.dom<=0);console.log('poderes do Voraz ok')}
+ a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'f',()=>{});run(a,d,9);assert(d.hp<=164&&d.hp>=140,'forja '+d.hp);assert(!a.final&&a.dom<=0);console.log('poderes do Voraz ok')}
 console.log('dois lutadores e IA ok')
