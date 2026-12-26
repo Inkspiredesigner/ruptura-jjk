@@ -24,12 +24,15 @@ export const rigged=g=>{let n=0;g?.scene.traverse(m=>{if(m.isBone&&/^(Hips|Right
 function skeleton(o){o.updateMatrixWorld(true);const list=[],by={};o.traverse(b=>{if(!b.isBone)return;const e={b,n:short(b.name),w:b.getWorldQuaternion(Q()),l:b.quaternion.clone(),pw:b.parent.getWorldQuaternion(Q()),p:b.getWorldPosition(new THREE.Vector3())};list.push(e);by[e.n]??=e});return{list,by}}
 const CHILD={Spine:'Spine1',LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',RightArm:'RightForeArm',RightForeArm:'RightHand',LeftUpLeg:'LeftLeg',LeftLeg:'LeftFoot',RightUpLeg:'RightLeg',RightLeg:'RightFoot'};
 function bake(sk,name,times,want){const data=sk.list.map(()=>[]);
- times.forEach((t,i)=>{const W=new Map();sk.list.forEach((e,j)=>{const pw=W.get(e.b.parent)||e.pw,w=want(e,i)||pw.clone().multiply(e.l);W.set(e.b,w);pw.clone().invert().multiply(w).toArray(data[j],i*4)})});
+ times.forEach((t,i)=>{const W=new Map();sk.list.forEach((e,j)=>{const pw=W.get(e.b.parent)||e.pw,w=want(e,i,pw)||pw.clone().multiply(e.l);W.set(e.b,w);pw.clone().invert().multiply(w).toArray(data[j],i*4)})});
  return new THREE.AnimationClip(name,-1,sk.list.map((e,j)=>new THREE.QuaternionKeyframeTrack(e.b.name+'.quaternion',times,data[j])))}
-const aim=(sk,poses)=>(e,i)=>{const d=poses[i][e.n],c=sk.by[CHILD[e.n]];if(d&&c)return Q().setFromUnitVectors(c.p.clone().sub(e.p).normalize(),V(d)).multiply(e.w)};
+const aim=(sk,poses)=>(e,i,pw)=>{const d=poses[i][e.n],c=sk.by[CHILD[e.n]];if(d&&c){const w=pw.clone().multiply(e.l);return Q().setFromUnitVectors(c.b.position.clone().normalize().applyQuaternion(w),V(d)).multiply(w)}};
 function retarget(sk,name,clip,from){const src=clone(from||base.obj),S=skeleton(src),mx=new THREE.AnimationMixer(src),times=[];mx.clipAction(clip).play();
+ const LIMB={...CHILD,LeftShoulder:'LeftArm',RightShoulder:'RightArm'},align=new Map(),dir=(k,e)=>{const c=k.by[LIMB[e.n]];return c&&c.p.clone().sub(k.by[e.n].p).normalize()};
+ for(const e of sk.list){const s=S.by[e.n],a=s&&dir(sk,e),b=s&&dir(S,e);const parent=sk.list.find(x=>x.b===e.b.parent);
+  align.set(e.n,a&&b?Q().setFromUnitVectors(a,b):/Hand/.test(e.n)&&parent?align.get(parent.n):Q())}
  for(let t=0;t<clip.duration;t+=1/30)times.push(t);
- return bake(sk,name,times,(e,i)=>{const s=S.by[e.n];if(!s)return;mx.setTime(times[i]);src.updateMatrixWorld(true);return s.b.getWorldQuaternion(Q()).multiply(s.w.clone().invert()).multiply(e.w)})}
+ return bake(sk,name,times,(e,i)=>{const s=S.by[e.n];if(!s)return;mx.setTime(times[i]);src.updateMatrixWorld(true);return s.b.getWorldQuaternion(Q()).multiply(s.w.clone().invert()).multiply(align.get(e.n)).multiply(e.w)})}
 // poses: direção de cada membro (+z frente, +x lado esquerdo)
 const arms=(a,f,a2=a,f2=f)=>({LeftArm:a,LeftForeArm:f,RightArm:[-a2[0],a2[1],a2[2]],RightForeArm:[-f2[0],f2[1],f2[2]]});
 const legs=(u,l,u2=u,l2=l)=>({LeftUpLeg:u,LeftLeg:l,RightUpLeg:u2,RightLeg:l2});
@@ -48,6 +51,7 @@ Object.assign(CAST,{
  ev:[P([.2,.2,1],[-.6,.5,.6],[.2,.2,1],[-.6,.5,.6],[0,1,-.2]),P([.7,-.4,-.6],[.5,-.3,.4],[.1,.1,1],[0,0,1],[0,1,.4])],
  rv:[P([.9,.5,-.3],[.2,1,0],undefined,undefined,[0,1,-.25]),P([-.3,-.4,.9],[-.8,-.3,.5],undefined,undefined,[0,1,.45])],
  fv:[P([.2,1,.1],[-.3,1,0],undefined,undefined,[0,1,-.3]),P([.3,-.8,.5],[0,-1,.3],undefined,undefined,[0,1,.55])]});
+CAST.rl=[{...arms([.45,-.65,.6],[-.3,.15,1]),...stance,Spine:[0,1,.05]},{...arms([.22,-.25,1],[-.12,.05,1]),...stance,Spine:[0,1,.25]}];
 const run=(k)=>[0,1].map(i=>{const A=[0,-.75,.65],a=[0,-1,-.2],B=[0,-.9,-.45],b=[0,-.4,-.9];return{...arms([.3,-.9,i?k:-k],[0,-.2,1],[.3,-.9,i?-k:k],[0,-.2,1]),...(i?legs(B,b,A,a):legs(A,a,B,b)),Spine:[0,1,.2]}});
 function library(sk,g){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
  C.idle=pose('idle',[0,1,2],[G,G2,G]);C.guard=pose('guard',[0,.09],[G,{...G,...arms([.15,-.5,.85],[-.55,.8,.2])}]);
@@ -56,7 +60,7 @@ function library(sk,g){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
  for(const k in CAST){const[a,b]=CAST[k];C[k]=pose(k,[0,.5,.78,1],[G,a,b,G])}
  for(const[n,re]of[['walk',/walk/i],['run',/run/i]]){const c=g&&g.animations.find(a=>re.test(a.name));
   const o=!c&&g&&cache[0]?.animations.find(a=>re.test(a.name));
-  C[n]=o?retarget(sk,n,new THREE.AnimationClip(n,o.duration,o.tracks.filter(t=>t.name.endsWith('.quaternion'))),cache[0].scene):c?new THREE.AnimationClip(n,c.duration,c.tracks.filter(t=>t.name.endsWith('.quaternion'))):bake(sk,n,[0,.3,.6].map(t=>t*(n==='run'?.8:1.4)),(e,i)=>aim(sk,run(n==='run'?.7:.3))(e,i%2))}
+  C[n]=o?retarget(sk,n,new THREE.AnimationClip(n,o.duration,o.tracks.filter(t=>t.name.endsWith('.quaternion'))),cache[0].scene):c?new THREE.AnimationClip(n,c.duration,c.tracks.filter(t=>t.name.endsWith('.quaternion'))):bake(sk,n,[0,.3,.6].map(t=>t*(n==='run'?.8:1.4)),(e,i,pw)=>aim(sk,run(n==='run'?.7:.3).map((_,j,r)=>r[j]))(e,i%2,pw))}
  const punch=(s,z)=>({...G,[s+'Arm']:[0,-.05,1],[s+'ForeArm']:[0,0,1],Spine:[0,1,z]});
  [['Right',.18],['Left',.22],['Right',.38]].forEach(([s,z],i)=>C['attack'+(i+1)]=pose('attack'+(i+1),[0,.32,.52,1],[G,punch(s,z),punch(s,z),G]));
  // gancho (2º golpe) e martelo (3º): recorta em torno do contato e encaixa nos tempos do combate
@@ -77,9 +81,9 @@ export function make(k,color,mode){
  let cu,cl,t=0,twist=0,saved;const UP=new THREE.Vector3(0,1,0);
  const swap=(set,n,old)=>{if(!set[n]||n===old)return old;set[n].reset().fadeIn(.14).play();set[old]?.fadeOut(.14);return n};
  const yawBone=(b,a)=>{b.parent.updateWorldMatrix(true,false);const P=b.parent.getWorldQuaternion(Q());b.quaternion.premultiply(P.clone().invert().multiply(Q().setFromAxisAngle(UP,a)).multiply(P))};
- return{root,obj,clips:C,hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
-  const ch=st.shot&&!st.shot.live?st.shot:st.well?{t:0,dur:1}:st.seq,walking=st.moving&&st.hp>0&&st.stun<=.12&&!(st.dodge>0),gait=st.speed<4?'walk':'run';
-  const cn=st.k?st.cast&&st.cast+'v':st.cast==='e'?'eL':st.cast;
+ return{root,obj,clips:C,between(v){root.updateMatrixWorld(true);if(!bone||!left)return[root.localToWorld(v.set(0,1.2,.6)),.4];const b=bone.getWorldPosition(new THREE.Vector3());left.getWorldPosition(v);const gap=v.distanceTo(b);return[v.lerp(b,.5),gap]},hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
+  const ch=st.cine?st.cine:st.shot&&!st.shot.live&&st.shot.dur>.1?st.shot:st.well?{t:0,dur:1}:st.seq,walking=st.moving&&st.hp>0&&st.stun<=.12&&!(st.dodge>0),gait=st.speed<4?'walk':'run';
+  const cn=st.k?st.cast&&st.cast+'v':st.cast==='e'?'eL':st.cast==='r'?'rl':st.cast;
   let n=st.hp<=0?'dead':ch?cn:st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?cn||'attack'+(st.combo||1):st.block?'guard':walking?gait:'idle';
   cu=swap(U,n,cu);cl=swap(L,walking&&n!=='attack3'?gait:n,cl);
   // direção das pernas em relação ao corpo (andar de lado ou de costas)
