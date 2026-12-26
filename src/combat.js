@@ -2,7 +2,7 @@ export const KITS=[
  {name:'Kael',color:0x2f7bff,skills:{t:['Núcleo errante',35,16,24,14,'well'],q:['Poço',20,4,14,14,'orb'],e:['Estouro',30,6,18,12,'nova'],r:['Lança prisma',60,14,48,30,'lance']},domain:['Observatório de vidro','stun'],extra:true},
  {name:'Voraz',color:0xffa21f,skills:{q:['Foice',18,3,12,14,'reap'],e:['Brasa',30,7,18,12,'ember'],r:['Mil lâminas',60,14,34,9,'storm']},domain:['Forja eclipse','burn']}];
 // projéteis: carga (s), velocidade, raio de acerto, empurrão
-export const SHOT={orb:[.7,11,.9,0],nova:[.9,17,.9,4.5],ember:[.75,15,1,4],reap:[.22,38,1,1.5],lance:[1.7,22,1.6,5]};
+export const SHOT={orb:[.7,7,.9,0],nova:[.9,17,.9,4.5],ember:[.75,15,1,4],reap:[.22,38,1,1.5],lance:[1.7,22,1.6,5]};
 // duração (s) das falas carregadas, por tecla, do primeiro lutador
 export const VOICE={};
 export const CRITICAL_HP=.2; // fração de vida do adversário que libera as falas de Q e E
@@ -21,12 +21,17 @@ export function hit(a,d,dmg,kb,emit){
  d.hp=Math.max(0,d.hp-dmg);const l=dist(a,d)||1;d.x+=(d.x-a.x)/l*kb;d.z+=(d.z-a.z)/l*kb;clamp(d);a.en=Math.min(100,a.en+6);return true}
 export function act(a,d,key,emit){
  if(a.cine||d.cine)return false;
+ if(key.startsWith('qte:')){const q=a.qte;if(!q)return false;if(q.s[q.i]===key[4])q.i++;else{q.i=Math.max(0,q.i-2);q.t-=.6;q.miss=(q.miss||0)+1}
+  if(q.i>=q.s.length){a.qte=null;a.stun=0;d.dom=0;emit('broke',a,d)}return true}
+ if(key==='h'){if(a.hp<=0||a.heal||a.healCd>0||a.hp>200*CRITICAL_HP)return false;a.heal={p:0};emit('heal',a,d);return true}
+ if(key==='f'&&d.dom>0){if(a.en<100||a.hp<=0)return false;a.en=0;const win=a.hp>d.hp;emit('clash',win?a:d,win?d:a);
+  if(win){d.dom=0;a.qte=null;a.stun=0;a.shot=null;a.cast='f';a.cine={key:'f',t:CINE.f,dur:CINE.f};emit('cine',a,d)}return true}
  if(a.well){if(key!=='t')return false;a.well.t=0;return true}
  if(a.stun>0||a.hp<=0||a.shot||a.pulled>0&&key!=='atk')return false;const K=KITS[a.k];
- if(key==='atk'){if(a.atk>0){a.buf=.25;return false}a.combo=a.ct>0?a.combo%3+1:1;a.ct=.9;a.cast=null;a.atk=[.32,.46,.66][a.combo-1];emit('punch',a);
-  a.swing={t:[.1,.18,.28][a.combo-1],dmg:a.combo===3?11:6,kb:a.combo===3?2:.3};return true}
+ if(key==='atk'){if(a.atk>0){a.buf=.25;return false}a.combo=a.ct>0?a.combo%5+1:1;a.ct=.9;a.cast=null;a.atk=[.32,.46,.66,.55,.7][a.combo-1];emit('punch',a);
+  a.swing={t:[.1,.18,.28,.24,.3][a.combo-1],dmg:[6,6,8,8,11][a.combo-1],kb:[.25,.3,.6,.5,2][a.combo-1]};return true}
  if(key==='dodge'){if(a.cd.dodge>0)return false;a.cd.dodge=1.2;a.dodge=.35;a.atk=0;a.swing=null;a.buf=0;const l=dist(a,d)||1,v=a.dir||{x:-(d.z-a.z)/l,z:(d.x-a.x)/l};a.dash={x:v.x*14,z:v.z*14,t:.25};emit('dodge',a);return true}
- if(key==='f'){if(a.en<100||a.dom>0||d.dom>0)return false;a.en=0;a.cast='f';a.cine={key:'f',t:CINE.f,dur:CINE.f};emit('cine',a,d);return true}
+ if(key==='f'){if(a.en<100||a.dom>0)return false;a.en=0;a.cast='f';a.cine={key:'f',t:CINE.f,dur:CINE.f};emit('cine',a,d);return true}
  const s=K.skills[key];if(!s)return false;const[,cost,cd,dmg,range,type]=s;
  if(a.en<cost||a.cd[key]>0)return false;a.en-=cost;a.cd[key]=cd;a.cast=key;
  if(key==='r'){a.cine={key,type,dmg,t:CINE.r,dur:CINE.r};emit('cine',a,d);return true}
@@ -57,7 +62,8 @@ function fly(a,d,dt,emit){const s=a.shot;if(!s)return;const[,v,rad,kb]=SHOT[s.ty
   Object.assign(s,{reach:m,gone:0,age:0,live:true,x:h.x,y:h.y,z:h.z,vx:(d.x-h.x)/m,vz:(d.z-h.z)/m});emit('launch',a,d);return}
  s.age+=dt;const px=s.x,pz=s.z;s.x+=s.vx*v*dt;s.z+=s.vz*v*dt;s.y+=(1.2-s.y)*Math.min(1,dt*5);
  const sx=s.x-px,sz=s.z-pz,k=Math.max(0,Math.min(1,((d.x-px)*sx+(d.z-pz)*sz)/(sx*sx+sz*sz||1))),cx=px+sx*k,cz=pz+sz*k,gap=Math.hypot(d.x-cx,d.z-cz);
- if(s.type==='orb'&&gap<4&&gap>.1&&!d.block&&d.dodge<=0){d.x+=(s.x-d.x)*dt*1.5;d.z+=(s.z-d.z)*dt*1.5;clamp(d)}
+ if(s.type==='orb'){if(gap<7&&gap>.1&&d.dodge<=0){const m=Math.min(gap,(3+11*(1-gap/7))*(d.block?.4:1)*dt)/gap;d.x+=(s.x-d.x)*m;d.z+=(s.z-d.z)*m;d.pulled=.1;clamp(d)}
+  const o=d.shot;if(o?.live){const r=Math.hypot(o.x-s.x,o.z-s.z);if(r<1)d.shot=null;else if(r<6){o.x+=(s.x-o.x)/r*14*dt;o.z+=(s.z-o.z)/r*14*dt}}}
  if(gap<(s.type==='lance'?rad:rad*(.3+.9*grow(s)))&&hit({x:px-s.vx,z:pz-s.vz,en:0},d,s.dmg,kb,emit)){a.en=Math.min(100,a.en+6);
   if(s.type==='orb'&&!d.block){d.x+=(a.x-d.x)*.35;d.z+=(a.z-d.z)*.35}
   emit('boom',{k:a.k,x:cx,y:s.y,z:cz,type:s.type},d);a.shot=null;return}
@@ -65,13 +71,13 @@ function fly(a,d,dt,emit){const s=a.shot;if(!s)return;const[,v,rad,kb]=SHOT[s.ty
  if((s.life-=dt)<=0||s.type==='ember'&&s.gone>=s.reach+.4||Math.hypot(s.x,s.z)>19||WORLD.blocked?.(s.x,s.z)){splash(s,d,s.x,s.z,emit);emit('boom',{k:a.k,x:s.x,y:s.y,z:s.z,type:s.type},d);a.shot=null}}
 // o golpe só é executado quando a cena termina
 function unleash(a,d,emit){const c=a.cine;a.cine=null;a.atk=.25;
- if(c.key==='f'){a.dom=KITS[a.k].domain[1]==='stun'?4.5:7;emit('domain',a,d)}
+ if(c.key==='f'){a.dom=KITS[a.k].domain[1]==='stun'?9:7;if(!a.k)d.qte={s:Array.from({length:11},()=>'WASDJK'[Math.random()*6|0]).join(''),i:0,t:7.5,ai:1};emit('domain',a,d)}
  else if(c.type==='lance')a.shot={type:'lance',dmg:c.dmg,t:0,dur:.01,key:'r',live:false,life:2};
  else{a.storm={k:1,x:d.x,z:d.z,wait:.45,t:0,n:8,dmg:c.dmg/8};emit('storm',a.storm,d)}}
-export function step(a,d,dt,emit){if(a.cine){if((a.cine.t-=dt)<=0)unleash(a,d,emit);return}if(d.cine)return;const v=a.mv;if(v&&!a.go){if(a.stun>0||a.block||a.dodge>0||a.well||a.pulled>0)v.x=v.z=0;else{const m=Math.exp(-16*dt);v.x*=m;v.z*=m;a.x+=v.x*dt;a.z+=v.z*dt;clamp(a)}}a.go=false;control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
+export function step(a,d,dt,emit){if(a.cine){if((a.cine.t-=dt)<=0)unleash(a,d,emit);return}if(d.cine){a.block=false;return}a.healCd=Math.max(0,(a.healCd||0)-dt);if(a.qte&&((a.qte.t-=dt)<=0||d.dom<=0))a.qte=null;const v=a.mv;if(v&&!a.go){if(a.stun>0||a.block||a.dodge>0||a.well||a.pulled>0)v.x=v.z=0;else{const m=Math.exp(-16*dt);v.x*=m;v.z*=m;a.x+=v.x*dt;a.z+=v.z*dt;clamp(a)}}a.go=false;control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
  if(a.dash){a.x+=a.dash.x*dt;a.z+=a.dash.z*dt;clamp(a);if((a.dash.t-=dt)<=0)a.dash=null}
- const sw=a.swing;if(sw){const r=dist(a,d);if(r>1.4&&r<3&&a.stun<=0&&!(a.pulled>0)){a.x+=(d.x-a.x)/r*4*dt;a.z+=(d.z-a.z)/r*4*dt;clamp(a)}
-  if(a.stun>0)a.swing=null;else if((sw.t-=dt)<=0){a.swing=null;if(dist(a,d)<=2.1)hit(a,d,sw.dmg,sw.kb,emit)}}
+ const sw=a.swing;if(sw){const r=dist(a,d);if(r>1.1&&r<3&&a.stun<=0&&!(a.pulled>0)){const m=Math.min(r-1.1,11*dt);a.x+=(d.x-a.x)/r*m;a.z+=(d.z-a.z)/r*m;clamp(a)}
+  if(a.stun>0)a.swing=null;else if((sw.t-=dt)<=0){a.swing=null;if(dist(a,d)<=2.1&&hit(a,d,sw.dmg,sw.kb,emit)&&a.heal&&(a.heal.p+=d.block?.07:.17)>=.999){a.heal=null;a.healCd=45;a.hp=Math.min(200,a.hp+60);emit('healed',a,d)}}}
  const gap=dist(a,d);if(gap<1&&gap>.01){const k=(1-gap)/2/gap,x=(a.x-d.x)*k,z=(a.z-d.z)*k;a.x+=x;a.z+=z;d.x-=x;d.z-=z;clamp(a);clamp(d)}
  if(a.buf>0){a.buf-=dt;if(a.atk<=0&&act(a,d,'atk',emit))a.buf=0}
  if(a.shot||a.seq)a.block=false;
@@ -83,7 +89,10 @@ export function step(a,d,dt,emit){if(a.cine){if((a.cine.t-=dt)<=0)unleash(a,d,em
    emit('impact',d,a)}
   if(--p.n>0)p.t=.12;else a.pend=null}
  if(a.dom>0){a.dom-=dt;const t=KITS[a.k].domain[1];if(t==='stun')d.stun=Math.max(d.stun,.1);}}
-export function think(a,d,dt,level,emit){if(a.cine||d.cine)return;
+export function think(a,d,dt,level,emit){if(a.cine)return;
+ if(d.cine){move(a,a.x-d.x,a.z-d.z,dt,3);return}
+ const q=a.qte;if(q&&(q.ai-=dt)<=0){q.ai={facil:1.2,normal:.8,dificil:.6}[level];act(a,d,'qte:'+(Math.random()<.93?q.s[q.i]:'x'),emit)}
+ if(d.dom>0&&a.en>=100&&a.hp>d.hp)act(a,d,'f',emit);act(a,d,'h',emit);
  const[delay,def]=AI[level],r=dist(a,d);
  const e=d.storm;if(e&&Math.hypot(a.x-e.x,a.z-e.z)<2.6&&Math.random()<def*dt*5)act(a,d,'dodge',emit);
  if(a.block&&(a.think-=dt)>0)return;a.block=false;
