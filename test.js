@@ -25,4 +25,7 @@ for(const moving of[false,true]){const a=fighter(0,-4),d=fighter(1,4),n=()=>{};a
  a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'r',()=>{});run(a,d,2.25);d.z=9;d.x=-9;run(a,d,.6);assert(d.hp===200,'fora da área');
  a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'e',()=>{});run(a,d,.8);d.z=2.5;run(a,d,1.5);assert.equal(d.hp,191,'explosão em área');
  a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'f',()=>{});run(a,d,12);assert(d.hp<=164&&d.hp>=140,'forja '+d.hp);assert(!a.final&&a.dom<=0);console.log('poderes do Voraz ok')}
+{const n=()=>{},run=(a,d,s)=>{for(let i=0;i<s/.02;i++){step(a,d,.02,n);step(d,a,.02,n)}};let a=fighter(0,-4),d=fighter(1,4);a.en=d.en=100;act(a,d,'f',n);run(a,d,3);assert(d.qte);d.hp=150;a.hp=120;assert(act(d,a,'f',n));assert(a.dom===0&&d.cine,'disputa');
+ a=fighter(0,-4);d=fighter(1,4);a.en=100;act(a,d,'f',n);run(a,d,3);act(d,a,'qte:x',n);assert.equal(d.qte.i,0);for(const c of d.qte.s)act(d,a,'qte:'+c,n);assert(a.dom===0&&!d.qte,'quebra');
+ a=fighter(0,0);d=fighter(1,1.5);assert(!act(a,d,'h',n));a.hp=30;assert(act(a,d,'h',n));run(a,d,5);assert.equal(a.heal.p,0);for(let i=0;i<9&&a.heal;i++){d.x=a.x;d.z=a.z+1.5;act(a,d,'atk',n);run(a,d,.9)}assert(!a.heal&&a.hp===90&&a.healCd>0,'cura '+a.hp);console.log('disputa, quebra e recuperação ok')}
 console.log('dois lutadores e IA ok')
