@@ -4,7 +4,7 @@ export function destruction(scene,arena){
  const g=new THREE.Group();scene.add(g);const cv=document.createElement('canvas');cv.width=cv.height=1024;const c=cv.getContext('2d'),tex=new THREE.CanvasTexture(cv),S=1024/40,px=v=>(v+20)*S,R=Math.random;
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}));floor.rotation.x=-Math.PI/2;floor.position.y=.025;g.add(floor);
  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1),new THREE.MeshStandardMaterial({color:0x4a4038,flatShading:true}),220),o=new THREE.Object3D();g.add(rocks);
- let n=0,dirty=false;const walls=[],hurt=new Map(),ray=new THREE.Raycaster();
+ let n=0,dirty=false,m2=0;const slabs=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0x6a5848,flatShading:true}),320),fires=[];g.add(slabs);const walls=[],hurt=new Map(),ray=new THREE.Raycaster();
  const wm=document.createElement('canvas');wm.width=wm.height=128;{const w=wm.getContext('2d');w.strokeStyle='#080404';w.lineWidth=7;for(const[a,b,d,e]of[[10,110,118,18],[30,120,100,50],[20,60,80,10]]){w.beginPath();w.moveTo(a,b);w.lineTo(d,e);w.stroke()}}
  const wmat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(wm),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}),plane=new THREE.PlaneGeometry(1,1);
  const path=(x,z,a,len,w,col,jit)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(px(x),px(z));for(let i=1;i<=5;i++){const l=len*i/5,j=(R()-.5)*jit;c.lineTo(px(x+Math.cos(a)*l-Math.sin(a)*j),px(z+Math.sin(a)*l+Math.cos(a)*j))}c.stroke();dirty=true};
@@ -20,6 +20,11 @@ export function destruction(scene,arena){
   // objetos soltos próximos inclinam e escurecem
   props(x,z,r){for(const m of arena.children){if(!m.isMesh||Math.hypot(m.position.x,m.position.z)<1||m.position.y<0||Math.hypot(m.position.x-x,m.position.z-z)>r)continue;
     let h=hurt.get(m);if(!h)hurt.set(m,h={q:m.quaternion.clone(),p:m.position.clone(),col:m.material.color.clone(),n:0});if(h.n++>3)continue;m.rotateZ((R()-.5)*.22);m.position.y-=.12;m.material.color.multiplyScalar(.75);if(m.userData.home)m.userData.home.y-=.12}},
+  dig(x,z,r){api.crater(x,z,r);for(let i=0;i<9;i++){const a=i/9*6.28+R()*.4,d=r*(.75+R()*.2);o.position.set(x+Math.cos(a)*d,.06,z+Math.sin(a)*d);if(Math.hypot(o.position.x,o.position.z)>18.5)continue;o.rotation.set(0,-a,.5+R()*.5,'YZX');o.scale.set(.18*r,.3*r*(.5+R()),.45*r);o.updateMatrix();slabs.setMatrixAt(m2++%320,o.matrix)}slabs.count=Math.min(m2,320);slabs.instanceMatrix.needsUpdate=true},
+  burn(x,z,delay){api.crater(x,z,1);if(fires.length>36)fires.shift();fires.push({x,z,t:7,d:delay})},
+  flames(fx,dt){for(let i=fires.length;i--;){const f=fires[i];if((f.d-=dt)>0)continue;if((f.t-=dt)<=0){fires.splice(i,1);continue}const k=Math.min(1,f.t/2),x=f.x+R()-.5,z=f.z+R()-.5;
+    if(R()<dt*9)fx.glow(x,.3+R()*.5,z,R()<.5?0xff4a08:0xff9a18,.9*k,.4,.6);if(R()<dt*3)fx.burst(x,.4,z,0xffa030,3,1.2);if(R()<dt*.8)fx.dust(x,1,z,1,.4)}},
+  suck(x,z,r,dt){const M=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3();for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,M);M.decompose(p,q,s);const l=Math.hypot(x-p.x,z-p.z);if(l>r||!s.x)continue;const v=Math.min(l,(2+10*(1-l/r))*dt)/(l||1);p.x+=(x-p.x)*v;p.z+=(z-p.z)*v;p.y+=(1.2-p.y)*dt*3;if(l<.5)s.setScalar(0);rocks.setMatrixAt(i,M.compose(p,q,s))}rocks.instanceMatrix.needsUpdate=true},
   update(visible){g.visible=visible;if(dirty){tex.needsUpdate=true;dirty=false}},
-  reset(){c.clearRect(0,0,1024,1024);dirty=true;n=0;rocks.count=0;walls.splice(0).forEach(m=>g.remove(m));for(const[m,h]of hurt){m.quaternion.copy(h.q);m.position.copy(h.p);m.material.color.copy(h.col)}hurt.clear()}};
+  reset(){c.clearRect(0,0,1024,1024);m2=0;slabs.count=0;fires.length=0;dirty=true;n=0;rocks.count=0;walls.splice(0).forEach(m=>g.remove(m));for(const[m,h]of hurt){m.quaternion.copy(h.q);m.position.copy(h.p);m.material.color.copy(h.col)}hurt.clear()}};
  api.reset();return api}
