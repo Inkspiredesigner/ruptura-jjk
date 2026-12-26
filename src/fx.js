@@ -59,6 +59,7 @@ export class FX{
  area(x,z,r,life,color){this.solid(this.disc,color,x,.06,z,life,(o,k)=>{o.rotation.x=-1.571;o.scale.setScalar(r*(.3+.7*k));o.material.opacity=.15+.35*k});this.solid(this.ring,color,x,.1,z,life,(o)=>{o.rotation.x=1.571;o.scale.setScalar(r)})}
  hammer(x,z){const m=this.solid(this.bar,0x3a1408,x,9,z,.8,(o,k)=>{o.position.y=9-8.4*k*k*k;o.rotation.y=k*2},false);m?.scale.set(1.8,1.1,1.1)}
  dust(x,y,z,n,size=.6){while(n--){const dx=Math.random()-.5,dz=Math.random()-.5;this.solid(this.ball,0x6a5a4c,x,y,z,.7+Math.random()*.5,(o,k)=>{o.position.set(x+dx*(.4+k*2)*size*2,y+k*size,z+dz*(.4+k*2)*size*2);o.scale.setScalar(size*(.4+k));o.material.opacity=.4*(1-k)},false)}}
+ hold(on){if(on)this.live.forEach(e=>e.held=true);else this.live.forEach(e=>e.held=false)}
  ray(x,y,z){const p=[new THREE.Vector3(x,y,z)];for(let i=0;i<6;i++)p.push(p[i].clone().add(new THREE.Vector3(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1)));
   const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0xffffff,transparent:true}));this.s.add(l);setTimeout(()=>{this.s.remove(l);l.geometry.dispose();l.material.dispose()},120)}
  orb(x,z,c,size,life,to){this.add(this.ball,c,x,1.2,z,life,(o,k)=>{o.scale.setScalar(size*Math.min(1,k*3));o.rotation.y+=.1;
@@ -66,7 +67,7 @@ export class FX{
   this.burst(o.position.x,1.2,o.position.z,c,3,size*2,true)})}
  wave(x,z,c,max=6){const r=this.add(this.ring,c,x,.2,z,.5,(o,k)=>o.scale.setScalar(.2+max*k));r.rotation.x=Math.PI/2}
  slash(x,z,c){const m=this.add(this.arc,c,x,.6+Math.random()*1.4,z,.25,(o,k)=>o.scale.setScalar(.6+k*1.6));m.rotation.set(Math.random()*3,Math.random()*3,Math.random()*6);this.burst(x,1.2,z,c,12,4)}
- update(dt){for(let i=this.live.length;i--;){const e=this.live[i];e.age+=dt;const k=e.age/e.life;
+ update(dt){for(let i=this.live.length;i--;){const e=this.live[i];if(e.held)continue;e.age+=dt;const k=e.age/e.life;
    if(k>=1){this.s.remove(e.o);e.o.material.dispose();if(e.o.isLine)e.o.geometry.dispose();this.live.splice(i,1);continue}
    const u=e.o.material.uniforms;if(u){u.t.value=e.age;u.o.value=(1-k*k)*.8}e.fn(e.o,k)}
   for(let j=0;j<this.N*3;j++){this.pos[j]+=this.vel[j]*dt;this.vel[j]*=.94}
