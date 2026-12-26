@@ -37,6 +37,11 @@ const CAST={q:[P(down,fw,[.7,-.3,-.5],[0,.7,.6]),P(down,[.2,-.5,.8],[.2,0,1],[0,
  f:[P([.1,-.5,.8],[-.9,.4,.3],undefined,undefined,[0,1,.2]),P([1,.4,.1],[.8,.7,.2],undefined,undefined,[0,1,-.2])]};
 const flip=p=>Object.fromEntries(Object.entries(p).map(([n,[x,y,z]])=>[n.replace(/Left|Right/,m=>m==='Left'?'Right':'Left'),[-x,y,z]]));
 CAST.eL=CAST.e.map(flip);
+Object.assign(CAST,{
+ qv:[P([.5,-.6,.4],[-.3,.2,.8],[-.3,.5,.3],[.8,.6,.2],[.25,1,0]),P([.6,-.7,-.2],[.4,-.5,.5],[.7,-.3,.6],[1,-.4,.2],[-.25,1,.3])],
+ ev:[P([.2,.2,1],[-.6,.5,.6],[.2,.2,1],[-.6,.5,.6],[0,1,-.2]),P([.7,-.4,-.6],[.5,-.3,.4],[.1,.1,1],[0,0,1],[0,1,.4])],
+ rv:[P([.9,.5,-.3],[.2,1,0],undefined,undefined,[0,1,-.25]),P([-.3,-.4,.9],[-.8,-.3,.5],undefined,undefined,[0,1,.45])],
+ fv:[P([.2,1,.1],[-.3,1,0],undefined,undefined,[0,1,-.3]),P([.3,-.8,.5],[0,-1,.3],undefined,undefined,[0,1,.55])]});
 const run=(k)=>[0,1].map(i=>{const A=[0,-.75,.65],a=[0,-1,-.2],B=[0,-.9,-.45],b=[0,-.4,-.9];return{...arms([.3,-.9,i?k:-k],[0,-.2,1],[.3,-.9,i?-k:k],[0,-.2,1]),...(i?legs(B,b,A,a):legs(A,a,B,b)),Spine:[0,1,.2]}});
 function library(sk,g){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
  C.idle=pose('idle',[0,1,2],[G,G2,G]);C.guard=pose('guard',[0,.12],[G,{...G,...arms([.15,-.5,.85],[-.55,.8,.2])}]);
@@ -64,14 +69,15 @@ export function make(k,color,mode){
  const yawBone=(b,a)=>{b.parent.updateWorldMatrix(true,false);const P=b.parent.getWorldQuaternion(Q());b.quaternion.premultiply(P.clone().invert().multiply(Q().setFromAxisAngle(UP,a)).multiply(P))};
  return{root,obj,clips:C,hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
   const ch=st.shot&&!st.shot.live?st.shot:st.well?{t:0,dur:1}:st.seq,walking=st.moving&&st.hp>0&&st.stun<=.12&&!(st.dodge>0),gait=st.speed<4?'walk':'run';
-  let n=st.hp<=0?'dead':ch?(st.cast==='e'&&st.k===0?'eL':st.cast):st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?(st.cast==='e'&&st.k===0?'eL':st.cast)||'attack'+(st.combo||1):st.block?'guard':walking?gait:'idle';
+  const cn=st.k?st.cast&&st.cast+'v':st.cast==='e'?'eL':st.cast;
+  let n=st.hp<=0?'dead':ch?cn:st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?cn||'attack'+(st.combo||1):st.block?'guard':walking?gait:'idle';
   cu=swap(U,n,cu);cl=swap(L,walking?gait:n,cl);
   // direção das pernas em relação ao corpo (andar de lado ou de costas)
   let rel=0,back=false;if(walking){rel=Math.atan2(st.vx||0,st.vz||0)-root.rotation.y;rel=Math.atan2(Math.sin(rel),Math.cos(rel));if(Math.abs(rel)>1.75){back=true;rel-=Math.sign(rel)*Math.PI}rel=Math.max(-1.1,Math.min(1.1,rel))}
   twist+=(rel-twist)*Math.min(1,dt*12);
   for(const[set,cur]of[[U,cu],[L,cl]]){const a=set[cur];if(!a)continue;const len=a.getClip().duration;
    if(cur==='walk'||cur==='run')a.timeScale=(back?-1:1)*Math.max(.7,Math.min(1.6,st.speed/(cur==='run'?5.5:2.5)));
-   else if(CAST[cur]){if(ch){a.timeScale=0;a.time=len*.78*(1-Math.max(0,ch.t)/ch.dur)}else a.timeScale=len*.22/.2}
+   else if(CAST[cur]){if(ch){a.timeScale=0;a.time=len*.78*(1-Math.max(0,ch.t)/ch.dur)}else a.timeScale=cur==='rv'?1.6:len*.22/.2}
    else a.timeScale=cur.startsWith('attack')?len/Math.max(.1,st.atk):cur==='hit'?2:1}
   if(saved){hips.quaternion.copy(saved[0]);spine.quaternion.copy(saved[1])}
   mixer.update(dt);
