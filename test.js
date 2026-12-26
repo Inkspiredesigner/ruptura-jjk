@@ -5,7 +5,11 @@ for(const key of['q','e','r']){const a=fighter(0,-5),d=fighter(1,5),ev=[];a.en=1
  assert(Math.abs(start+4.5)<.01,'nasce na mão');assert.equal(ev.filter(e=>e[0]==='hit').length,1);
  assert.equal(d.hp,200-KITS[0].skills[key][3]);const boom=ev.find(e=>e[0]==='boom');assert(boom[1]>0,'impacto no alvo '+boom[1]);
  console.log(key,'ok, impacto x=',boom[1].toFixed(1),'dano',200-d.hp)}
-{const a=fighter(0,-2),d=fighter(1,2),n=()=>{};a.en=100;d.en=50;d.cd.q=2;act(a,d,'f',n);assert(a.cine&&!a.dom&&!act(d,a,'atk',n)&&!act(a,d,'dodge',n));for(let i=0;i<100;i++){step(a,d,.02,n);step(d,a,.02,n)}assert(a.cine&&d.cd.q===2&&d.en===50&&d.hp===200,'congelado');for(let i=0;i<60;i++)step(a,d,.02,n);assert(a.dom>0&&d.stun>0);console.log('f: cena congela e só depois ativa ok')}
+{const n=()=>{},a=fighter(0,-2),d=fighter(1,2);a.en=100;d.en=100;act(a,d,'f',n);assert(a.cine&&!act(d,a,'q',n)&&!act(d,a,'r',n)&&act(d,a,'jump',n));for(let i=0;i<20;i++){step(a,d,.02,n);step(d,a,.02,n)}assert(d.y>0&&a.cine,'sem congelar');for(let i=0;i<150;i++)step(a,d,.02,n);assert(a.dom>0);
+ const b=fighter(0,-5),c=fighter(1,5),ev=[],e=t=>ev.push(t);c.en=100;b.en=100;act(c,b,'q',e);for(let i=0;i<15;i++)step(c,b,.02,e);act(b,c,'f',e);for(let i=0;i<200;i++){step(c,b,.02,e);step(b,c,.02,e)}assert(ev.includes('cancel')&&!ev.includes('domain')&&!b.dom&&b.hp<200,'cancela')
+ const g=fighter(0,0),h=fighter(1,1.5);h.y=4;h.hang=9;act(g,h,'atk',n);for(let i=0;i<20;i++)step(g,h,.02,n);assert.equal(h.hp,200,'alto demais');
+ const i=fighter(1,-4),j=fighter(0,4);j.y=4;j.hang=9;i.en=100;act(i,j,'q',n);for(let k=0;k<60;k++)step(i,j,.02,n);assert(j.hp<200,'projétil sobe');
+ const l=fighter(1,0),m=fighter(0,9);let top=0;act(l,m,'leap',n);for(let k=0;k<300;k++){step(l,m,.02,n);top=Math.max(top,l.y)}assert(top>4&&l.y===0,'salto '+top);console.log('cena interrompível e altura ok')}
 for(const k of[0,1])for(const key of['atk','q','e','r']){const a=fighter(k,0),d=fighter(1-k,2);a.en=100;assert(act(a,d,key,()=>{}));for(let i=0;i<400;i++)step(a,d,.02,()=>{});assert(d.hp<200,k+key)}
 for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5);for(let i=0;i<1500;i++){think(d,a,.04,l,()=>{});think(a,d,.04,l,()=>{});step(d,a,.04,()=>{});step(a,d,.04,()=>{})}assert(a.hp<200&&d.hp<200,l)}
 {const a=fighter(1,-5),d=fighter(0,5),ev=[];a.en=100;a.hand={x:-4.5,y:1.3,z:0};const emit=(t,o)=>ev.push([t,o.x]);assert(act(a,d,'e',emit));let x;for(let i=0;i<320;i++){step(a,d,.02,emit);if(a.shot?.live&&x===undefined)x=a.shot.x}
