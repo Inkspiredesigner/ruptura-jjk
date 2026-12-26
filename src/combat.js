@@ -1,8 +1,8 @@
 export const KITS=[
  {name:'Kael',color:0x2f7bff,skills:{t:['Núcleo errante',35,16,24,14,'well'],q:['Poço',20,4,14,14,'orb'],e:['Estouro',30,6,18,12,'nova'],r:['Lança prisma',60,14,48,30,'lance']},domain:['Observatório de vidro','stun'],extra:true},
- {name:'Voraz',color:0xffa21f,skills:{q:['Foice',18,3,12,11,'slash'],e:['Brasa',30,7,18,12,'ember'],r:['Mil lâminas',60,14,34,9,'flurry']},domain:['Forja eclipse','burn']}];
+ {name:'Voraz',color:0xffa21f,skills:{q:['Foice',18,3,12,14,'reap'],e:['Brasa',30,7,18,12,'ember'],r:['Mil lâminas',60,14,34,9,'storm']},domain:['Forja eclipse','burn']}];
 // projéteis: carga (s), velocidade, raio de acerto, empurrão
-export const SHOT={orb:[.7,11,.9,0],nova:[.9,17,.9,4.5],ember:[.6,15,1,3],lance:[1.7,22,1.6,5]};
+export const SHOT={orb:[.7,11,.9,0],nova:[.9,17,.9,4.5],ember:[.75,15,1,4],reap:[.22,38,1,1.5],lance:[1.7,22,1.6,5]};
 // duração (s) das falas carregadas, por tecla, do primeiro lutador
 export const VOICE={};
 const lasts=(a,key,base)=>Math.max(base,a.k===0&&VOICE[key]||0);
@@ -29,6 +29,7 @@ export function act(a,d,key,emit){
  if(a.en<cost||a.cd[key]>0)return false;a.en-=cost;a.cd[key]=cd;a.cast=key;
  if(type==='well'){const l=dist(a,d)||1;a.cast='q';a.well={x:a.x+(d.x-a.x)/l,z:a.z+(d.z-a.z)/l,vx:0,vz:0,ix:(d.x-a.x)/l,iz:(d.z-a.z)/l,auto:true,t:5,dealt:0};a.atk=.3;emit('well',a,d);return true}
  if(SHOT[type]){const t=lasts(a,key,SHOT[type][0]);a.shot={type,dmg,t,dur:t,key,live:false,life:2};a.atk=t+.2;emit('cast',a,d);return true}
+ if(type==='storm'){a.storm={k:1,x:d.x,z:d.z,wait:.45,t:0,n:8,dmg:dmg/8};a.atk=.6;emit('storm',a.storm,d);return true}
  a.atk=.7;emit(type,a,d);
  a.pend={t:type==='beam'?.8:.35,dmg,range,type,n:type==='flurry'?6:1};return true}
 function control(a,d,dt,emit){const w=a.well;if(!w)return;a.atk=.3;
@@ -39,17 +40,27 @@ function control(a,d,dt,emit){const w=a.well;if(!w)return;a.atk=.3;
  if(r<9&&d.dodge<=.1){d.pulled=.15;d.block=false;d.dash=null;const v=Math.min(r,(6.5+9*(1-r/9))*dt)/(r||1);d.x+=(w.x-d.x)*v;d.z+=(w.z-d.z)*v;clamp(d);
   if(r<1.3&&w.dealt<24){const n=Math.min(12*dt,24-w.dealt);w.dealt+=n;d.hp=Math.max(0,d.hp-n);emit('absorb',d,a)}}
  if((w.t-=dt)<=0){a.well=null;a.atk=0;emit('wellEnd',{k:a.k,x:w.x,z:w.z},d)}}
+function powers(a,d,dt,emit){
+ const s=a.storm;if(s&&(s.wait-=dt)<=0){const m=Math.min(1,dt*1.5);s.x+=(d.x-s.x)*m;s.z+=(d.z-s.z)*m;
+  if((s.t-=dt)<=0){s.t=.11;s.n--;emit('cut',{k:1,x:s.x,z:s.z,n:s.n},d);
+   if(Math.hypot(d.x-s.x,d.z-s.z)<3&&hit({x:s.x-.01,z:s.z,en:0},d,s.dmg,.05,emit)&&s.n>0)d.stun=Math.min(d.stun,.08);
+   if(s.n<=0)a.storm=null}}
+ if(a.k&&a.dom>0){const e=a.erupt;if(e){if((e.t-=dt)<=0){a.erupt=null;emit('erupt',e,d);if(Math.hypot(d.x-e.x,d.z-e.z)<2.2)hit({x:e.x,z:e.z-.01,en:0},d,9,1.5,emit)}}
+  else if((a.next=(a.next??.6)-dt)<=0&&a.dom>.9){a.next=.6;a.erupt={k:1,x:d.x,z:d.z,t:.8};emit('warn',a.erupt,d)}}
+ else{a.erupt=null;a.next=.6}}
+function splash(s,d,x,z,emit){if(s.type==='ember'&&Math.hypot(d.x-x,d.z-z)<3.5)hit({x,z:z-.01,en:0},d,s.dmg/2,2,emit)}
 function fly(a,d,dt,emit){const s=a.shot;if(!s)return;const[,v,rad,kb]=SHOT[s.type];
  if(!s.live){if((s.t-=dt)>0)return;const l=dist(a,d)||1,h=a.hand||{x:a.x+(d.x-a.x)/l*.6,y:1.3,z:a.z+(d.z-a.z)/l*.6},m=Math.hypot(d.x-h.x,d.z-h.z)||1;
-  Object.assign(s,{age:0,live:true,x:h.x,y:h.y,z:h.z,vx:(d.x-h.x)/m,vz:(d.z-h.z)/m});emit('launch',a,d);return}
+  Object.assign(s,{reach:m,gone:0,age:0,live:true,x:h.x,y:h.y,z:h.z,vx:(d.x-h.x)/m,vz:(d.z-h.z)/m});emit('launch',a,d);return}
  s.age+=dt;const px=s.x,pz=s.z;s.x+=s.vx*v*dt;s.z+=s.vz*v*dt;s.y+=(1.2-s.y)*Math.min(1,dt*5);
  const sx=s.x-px,sz=s.z-pz,k=Math.max(0,Math.min(1,((d.x-px)*sx+(d.z-pz)*sz)/(sx*sx+sz*sz||1))),cx=px+sx*k,cz=pz+sz*k,gap=Math.hypot(d.x-cx,d.z-cz);
  if(s.type==='orb'&&gap<4&&gap>.1&&!d.block&&d.dodge<=0){d.x+=(s.x-d.x)*dt*1.5;d.z+=(s.z-d.z)*dt*1.5;clamp(d)}
  if(gap<(s.type==='lance'?rad:rad*(.3+.9*grow(s)))&&hit({x:px-s.vx,z:pz-s.vz,en:0},d,s.dmg,kb,emit)){a.en=Math.min(100,a.en+6);
   if(s.type==='orb'&&!d.block){d.x+=(a.x-d.x)*.35;d.z+=(a.z-d.z)*.35}
   emit('boom',{k:a.k,x:cx,y:s.y,z:cz,type:s.type},d);a.shot=null;return}
- if((s.life-=dt)<=0||Math.hypot(s.x,s.z)>19||WORLD.blocked?.(s.x,s.z)){emit('boom',{k:a.k,x:s.x,y:s.y,z:s.z,type:s.type},d);a.shot=null}}
-export function step(a,d,dt,emit){control(a,d,dt,emit);fly(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
+ s.gone+=v*dt;
+ if((s.life-=dt)<=0||s.type==='ember'&&s.gone>=s.reach+.4||Math.hypot(s.x,s.z)>19||WORLD.blocked?.(s.x,s.z)){splash(s,d,s.x,s.z,emit);emit('boom',{k:a.k,x:s.x,y:s.y,z:s.z,type:s.type},d);a.shot=null}}
+export function step(a,d,dt,emit){control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
  if(a.dash){a.x+=a.dash.x*dt;a.z+=a.dash.z*dt;clamp(a);if((a.dash.t-=dt)<=0)a.dash=null}
  const sw=a.swing;if(sw){const r=dist(a,d);if(r>1.4&&r<3&&a.stun<=0&&!(a.pulled>0)){a.x+=(d.x-a.x)/r*4*dt;a.z+=(d.z-a.z)/r*4*dt;clamp(a)}
   if(a.stun>0)a.swing=null;else if((sw.t-=dt)<=0){a.swing=null;if(dist(a,d)<=2.1)hit(a,d,sw.dmg,sw.kb,emit)}}
@@ -64,9 +75,10 @@ export function step(a,d,dt,emit){control(a,d,dt,emit);fly(a,d,dt,emit);a.pulled
    if(hit(a,d,p.dmg/(p.type==='flurry'?6:1),p.type==='pull'?0:p.type==='flurry'?.2:3,emit)&&p.type==='pull'){d.x=a.x+(d.x-a.x)*.3;d.z=a.z+(d.z-a.z)*.3}
    emit('impact',d,a)}
   if(--p.n>0)p.t=.12;else a.pend=null}
- if(a.dom>0){a.dom-=dt;const t=KITS[a.k].domain[1];if(t==='stun')d.stun=Math.max(d.stun,.1);if(t==='burn'){d.hp=Math.max(0,d.hp-6*dt);if(Math.random()<dt*8)emit('slash',a,d)}}}
+ if(a.dom>0){a.dom-=dt;const t=KITS[a.k].domain[1];if(t==='stun')d.stun=Math.max(d.stun,.1);}}
 export function think(a,d,dt,level,emit){
  const[delay,def]=AI[level],r=dist(a,d);
+ const e=d.erupt||d.storm;if(e&&Math.hypot(a.x-e.x,a.z-e.z)<2.6&&Math.random()<def*dt*5)act(a,d,'dodge',emit);
  if(a.block&&(a.think-=dt)>0)return;a.block=false;
  if(r>1.8)move(a,d.x-a.x,d.z-a.z,dt,level==='facil'?3:4.5);
  if((a.think-=dt)>0)return;a.think=delay;
