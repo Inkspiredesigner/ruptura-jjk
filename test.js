@@ -26,10 +26,17 @@ for(const l of['facil','normal','dificil']){const a=fighter(0,-5),d=fighter(1,5)
 for(const moving of[false,true]){const a=fighter(0,-4),d=fighter(1,4),n=()=>{};a.en=100;act(a,d,'t',n);let min=99;for(let i=0;i<80&&a.well;i++){if(moving)think(d,a,.025,'dificil',n);step(a,d,.025,n);step(d,a,.025,n);if(a.well)min=Math.min(min,Math.hypot(d.x-a.well.x,d.z-a.well.z))}assert(min<1.3,'T sem tocar em nada '+min)}console.log('T puxa o Voraz, parado e com IA')
 {const run=(a,d,s,f)=>{for(let i=0;i<s/.02;i++){f?.();step(a,d,.02,()=>{})}};
  let a=fighter(1,-4),d=fighter(0,4);a.en=100;act(a,d,'r',()=>{});run(a,d,4.7);assert(Math.abs(d.hp-166)<.1,'lâminas '+d.hp);
- a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'r',()=>{});run(a,d,2.25);d.z=9;d.x=-9;run(a,d,.6);assert(d.hp===200,'fora da área');
+ a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'r',()=>{});run(a,d,1.55);d.z=9;d.x=-9;run(a,d,.6);assert(d.hp===200,'fora da área');
  a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'e',()=>{});run(a,d,.8);d.z=2.5;run(a,d,1.5);assert.equal(d.hp,191,'explosão em área');
  a=fighter(1,-4);d=fighter(0,4);a.en=100;act(a,d,'f',()=>{});run(a,d,12);assert(d.hp<=164&&d.hp>=140,'forja '+d.hp);assert(!a.final&&a.dom<=0);console.log('poderes do Voraz ok')}
 {const n=()=>{},run=(a,d,s)=>{for(let i=0;i<s/.02;i++){step(a,d,.02,n);step(d,a,.02,n)}};let a=fighter(0,-4),d=fighter(1,4);a.en=d.en=100;act(a,d,'f',n);run(a,d,3);assert(d.qte);d.hp=150;a.hp=120;assert(act(d,a,'f',n));assert(a.dom===0&&d.cine,'disputa');
  a=fighter(0,-4);d=fighter(1,4);a.en=100;act(a,d,'f',n);run(a,d,3);act(d,a,'qte:x',n);assert.equal(d.qte.i,0);for(const c of d.qte.s)act(d,a,'qte:'+c,n);assert(a.dom===0&&!d.qte,'quebra');
  a=fighter(0,0);d=fighter(1,1.5);assert(!act(a,d,'h',n));a.hp=30;assert(act(a,d,'h',n));run(a,d,5);assert.equal(a.heal.p,0);for(let i=0;i<9&&a.heal;i++){d.x=a.x;d.z=a.z+1.5;act(a,d,'atk',n);run(a,d,.9)}assert(!a.heal&&a.hp===90&&a.healCd>0,'cura '+a.hp);console.log('disputa, quebra e recuperação ok')}
+for(const[k,key,dmg]of[[0,'e',18],[0,'r',48],[1,'e',18]]){const a=fighter(k,-6),d=fighter(1-k,0),ev=[],e=t=>ev.push(t);a.en=100;act(a,d,key,e);for(let i=0;i<250;i++){step(a,d,.02,e);step(d,a,.02,e)}assert(d.x>3,'arrasta '+k+key+' '+d.x);assert.equal(d.hp,200-dmg);assert.equal(ev.filter(t=>t==='hit').length,1);assert(ev.indexOf('grab')<ev.indexOf('boom')&&!a.shot&&d.stun===0)}
+{const a=fighter(1,-6),d=fighter(0,0);a.en=100;act(a,d,'q',()=>{});for(let i=0;i<100;i++)step(a,d,.02,()=>{});assert(d.x<2.5,'Foice não arrasta');
+ const g=fighter(0,0),h=fighter(1,1.2);g.y=3;g.hang=1;h.y=1.5;h.hang=1;act(g,h,'atk',()=>{});let low=0;for(let i=0;i<25;i++){step(g,h,.02,()=>{});step(h,g,.02,()=>{});low=Math.min(low,h.vy)}assert(h.hp<200&&low<-8,'derruba');console.log('arrasto e golpe de cima ok')}
+{const{CINE}=await import('./src/combat.js');assert.deepEqual(CINE,[{r:1.5,f:2},{r:1.5,f:2.5}]);
+ for(const[k,need]of[[0,3],[1,2]]){const a=fighter(k,0),d=fighter(1-k,1.5),ev=[],e=t=>ev.push(t),go=()=>{d.x=a.x+1.5;d.z=a.z;a.atk=0;act(a,d,'atk',e);for(let i=0;i<25;i++){step(a,d,.02,e);step(d,a,.02,e)}},n=()=>ev.filter(t=>t==='opening').length;
+  for(let i=1;i<need;i++)go();assert.equal(n(),0,'sem abertura cedo');go();assert.equal(n(),1);for(let i=0;i<need+1;i++)go();assert.equal(n(),1,'intervalo')}
+ const v=fighter(1,0),k=fighter(0,1.2);v.en=100;act(v,k,'f',()=>{});assert(k.x>3.5&&k.hp===200,'afasta');console.log('cenas curtas e aberturas ok')}
 console.log('dois lutadores e IA ok')
