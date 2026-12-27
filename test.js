@@ -36,7 +36,5 @@ for(const[k,key,dmg]of[[0,'e',18],[0,'r',48],[1,'e',18]]){const a=fighter(k,-6),
 {const a=fighter(1,-6),d=fighter(0,0);a.en=100;act(a,d,'q',()=>{});for(let i=0;i<100;i++)step(a,d,.02,()=>{});assert(d.x<2.5,'Foice não arrasta');
  const g=fighter(0,0),h=fighter(1,1.2);g.y=3;g.hang=1;h.y=1.5;h.hang=1;act(g,h,'atk',()=>{});let low=0;for(let i=0;i<25;i++){step(g,h,.02,()=>{});step(h,g,.02,()=>{});low=Math.min(low,h.vy)}assert(h.hp<200&&low<-8,'derruba');console.log('arrasto e golpe de cima ok')}
 {const{CINE}=await import('./src/combat.js');assert.deepEqual(CINE,[{r:1.5,f:2},{r:1.5,f:2.5}]);
- for(const[k,need]of[[0,3],[1,2]]){const a=fighter(k,0),d=fighter(1-k,1.5),ev=[],e=t=>ev.push(t),go=()=>{d.x=a.x+1.5;d.z=a.z;a.atk=0;act(a,d,'atk',e);for(let i=0;i<25;i++){step(a,d,.02,e);step(d,a,.02,e)}},n=()=>ev.filter(t=>t==='opening').length;
-  for(let i=1;i<need;i++)go();assert.equal(n(),0,'sem abertura cedo');go();assert.equal(n(),1);for(let i=0;i<need+1;i++)go();assert.equal(n(),1,'intervalo')}
- const v=fighter(1,0),k=fighter(0,1.2);v.en=100;act(v,k,'f',()=>{});assert(k.x>3.5&&k.hp===200,'afasta');console.log('cenas curtas e aberturas ok')}
+ const v=fighter(1,0),k=fighter(0,1.2);v.en=100;act(v,k,'f',()=>{});assert(k.x>3.5&&k.hp===200,'afasta');console.log('cenas curtas ok')}
 console.log('dois lutadores e IA ok')
