@@ -9,9 +9,9 @@ export const CRITICAL_HP=.2; // fração de vida do adversário que libera as fa
 // duração das cenas por lutador [Kael, Voraz]
 export const CINE=[{r:1.5,f:2},{r:1.5,f:2.5}];
 // o Voraz afasta quem estiver colado ao começar a cena (sem dano e sem invulnerabilidade)
-export const REPEL=[{r:0,f:0},{r:2.5,f:3}];
+export const REPEL=[{r:0,f:0},{r:0,f:0}]; // sem efeito: o adversário já fica em repouso
 function away(a,d,n){const l=dist(a,d)||1,x=l>.01?(d.x-a.x)/l:1,z=(d.z-a.z)/l;d.x+=x*n;d.z+=z*n;clamp(d)}
-function startCine(a,d,key,extra,emit){const t=CINE[a.k][key];a.cine={key,t,dur:t,...extra};if(REPEL[a.k][key]&&dist(a,d)<2.6)away(a,d,REPEL[a.k][key]);emit('cine',a,d)}
+function startCine(a,d,key,extra,emit){const t=CINE[a.k][key];d.rest=true;d.swing=d.dash=null;d.buf=0;d.block=false;if(d.mv)d.mv.x=d.mv.z=0;a.cine={key,t,dur:t,...extra};if(REPEL[a.k][key]&&dist(a,d)<2.6)away(a,d,REPEL[a.k][key]);emit('cine',a,d)}
 // duração (s) e velocidade do arrasto
 export const DRAG={nova:[.45,13],lance:[.6,16],ember:[.45,12]};
 export const WORLD={blocked:null};
@@ -20,13 +20,13 @@ export const AI={facil:[.9,.1],normal:[.5,.3],dificil:[.22,.55]};
 export const fighter=(k,x)=>({k,x,z:0,y:0,vy:0,hp:200,en:50,cd:{},stun:0,block:false,dodge:0,atk:0,combo:0,ct:0,think:0,dom:0});
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const dy=(a,b)=>Math.abs((a.y||0)-(b.y||0));
-export function move(f,dx,dz,dt,s=6){if(f.cine||f.stun>0||f.block||f.pulled>0||f.well)return;const l=Math.hypot(dx,dz)||1,v=f.mv??={x:0,z:0},m=1-Math.exp(-14*dt);v.x+=(dx/l*s-v.x)*m;v.z+=(dz/l*s-v.z)*m;f.x+=v.x*dt;f.z+=v.z*dt;f.go=true;clamp(f)}
+export function move(f,dx,dz,dt,s=6){if(f.rest||f.cine||f.stun>0||f.block||f.pulled>0||f.well)return;if(f.k===0&&f.inp?.fly&&f.y>.15)s*=2;const l=Math.hypot(dx,dz)||1,v=f.mv??={x:0,z:0},m=1-Math.exp(-14*dt);v.x+=(dx/l*s-v.x)*m;v.z+=(dz/l*s-v.z)*m;f.x+=v.x*dt;f.z+=v.z*dt;f.go=true;clamp(f)}
 export function clamp(f){const r=Math.hypot(f.x,f.z);if(r>18){f.x*=18/r;f.z*=18/r}
  if(WORLD.blocked?.(f.x,f.z)&&f.ok){f.x=f.ok[0];f.z=f.ok[1]}else f.ok=[f.x,f.z]}
 function cancel(d,emit){if(d.cine){d.cine=null;d.atk=0;d.cast=null;emit('cancel',d)}}
 function air(a,dt){a.y??=0;a.vy??=0;const i=a.inp;
- if(a.k===0&&i?.fly&&a.stun<=0&&!a.cine){const to=(i.up||0)*6||(a.y<1.5?4:0);a.vy+=(to-a.vy)*Math.min(1,dt*5)}
- else if(a.hang>0){a.hang-=dt;a.vy*=Math.exp(-9*dt)}else if(a.y>0||a.vy>0)a.vy-=18*dt;
+ if(a.k===0&&i?.fly&&a.stun<=0&&!a.cine){const to=a.rest?0:(i.up||0)*10||(a.y<1.5?4:0);a.vy+=(to-a.vy)*Math.min(1,dt*9);a.flyT=(a.flyT||0)+dt}
+ else if((a.flyT=0),a.hang>0){a.hang-=dt;a.vy*=Math.exp(-9*dt)}else if(a.y>0||a.vy>0)a.vy-=18*dt;
  if(a.leap&&a.vy<=0){a.leap=false;a.hang=1.4}
  a.y=Math.min(9,a.y+a.vy*dt);if(a.y<=0){a.y=0;a.vy=0;a.hang=0;a.leap=false}}
 export function hit(a,d,dmg,kb,emit){
@@ -35,7 +35,7 @@ export function hit(a,d,dmg,kb,emit){
  if(d.block){dmg*=.2;kb*=.3;emit('guard',d)}else{d.stun=.35;emit('hit',d)}
  d.hp=Math.max(0,d.hp-dmg);const l=dist(a,d)||1;d.x+=(d.x-a.x)/l*kb;d.z+=(d.z-a.z)/l*kb;clamp(d);a.en=Math.min(100,a.en+6);return true}
 export function act(a,d,key,emit){
- if(a.cine||d.cine&&!/^(atk|dodge|jump|leap|qte:.)$/.test(key))return false;
+ if(a.cine||d.cine&&!key.startsWith('qte:'))return false;
  if(key==='jump'){if(a.y>.05||a.stun>0||a.hp<=0)return false;a.vy=7.5;return true}
  if(key==='leap'){if(a.k!==1||a.y>.05||a.stun>0||a.cd.leap>0)return false;a.cd.leap=5;a.vy=13;a.leap=true;emit('leap',a);return true}
  if(key.startsWith('qte:')){a.inp={fly:d.y>1.5,up:Math.sign(d.y-a.y)};if(a.k===1&&d.y>a.y+1.6&&Math.random()<dt*3)act(a,d,'leap',emit);else if(d.y>a.y+.8&&Math.random()<dt*3)act(a,d,'jump',emit);
@@ -96,7 +96,7 @@ function unleash(a,d,emit){const c=a.cine;a.cine=null;a.atk=.25;
  if(c.key==='f'){a.dom=KITS[a.k].domain[1]==='stun'?9:7;if(!a.k)d.qte={s:Array.from({length:11},()=>'WASDJK'[Math.random()*6|0]).join(''),i:0,t:7.5,ai:1};emit('domain',a,d)}
  else if(c.type==='lance')a.shot={type:'lance',dmg:c.dmg,t:0,dur:.01,key:'r',live:false,life:2};
  else{a.storm={k:1,x:d.x,z:d.z,wait:.45,t:0,n:8,dmg:c.dmg/8};emit('storm',a.storm,d)}}
-export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)unleash(a,d,emit)}air(a,dt);a.healCd=Math.max(0,(a.healCd||0)-dt);if(a.qte&&((a.qte.t-=dt)<=0||d.dom<=0))a.qte=null;const v=a.mv;if(v&&!a.go){if(a.stun>0||a.block||a.dodge>0||a.well||a.pulled>0)v.x=v.z=0;else{const m=Math.exp(-16*dt);v.x*=m;v.z*=m;a.x+=v.x*dt;a.z+=v.z*dt;clamp(a)}}a.go=false;control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
+export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)unleash(a,d,emit)}a.rest=!!d.cine;if(a.rest){a.block=false;a.swing=null;a.buf=0;if(a.well)a.well.ix=a.well.iz=0}air(a,dt);a.healCd=Math.max(0,(a.healCd||0)-dt);if(a.qte&&((a.qte.t-=dt)<=0||d.dom<=0))a.qte=null;const v=a.mv;if(v&&!a.go){if(a.stun>0||a.block||a.dodge>0||a.well||a.pulled>0)v.x=v.z=0;else{const m=Math.exp(-16*dt);v.x*=m;v.z*=m;a.x+=v.x*dt;a.z+=v.z*dt;clamp(a)}}a.go=false;control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
  if(a.dash){a.x+=a.dash.x*dt;a.z+=a.dash.z*dt;clamp(a);if((a.dash.t-=dt)<=0)a.dash=null}
  const sw=a.swing;if(sw){const r=dist(a,d);if(r>1.1&&r<3&&a.stun<=0&&!(a.pulled>0)){const m=Math.min(r-1.1,11*dt);a.x+=(d.x-a.x)/r*m;a.z+=(d.z-a.z)/r*m;clamp(a)}
   if(a.y>0){a.hang=Math.max(a.hang||0,.12);if(dy(a,d)<2.5&&r<3)a.y+=(d.y+(a.slam?.7:0)-a.y)*Math.min(1,dt*8)}
@@ -112,7 +112,7 @@ export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)
    emit('impact',d,a)}
   if(--p.n>0)p.t=.12;else a.pend=null}
  if(a.dom>0){a.dom-=dt;const t=KITS[a.k].domain[1];if(t==='stun')d.stun=Math.max(d.stun,.1);}}
-export function think(a,d,dt,level,emit){if(a.cine)return;
+export function think(a,d,dt,level,emit){if(a.cine||d.cine)return;
  
  const q=a.qte;if(q&&(q.ai-=dt)<=0){q.ai={facil:1.2,normal:.8,dificil:.6}[level];act(a,d,'qte:'+(Math.random()<.93?q.s[q.i]:'x'),emit)}
  if(d.dom>0&&a.en>=100&&a.hp>d.hp)act(a,d,'f',emit);act(a,d,'h',emit);
