@@ -8,14 +8,10 @@ export const VOICE={};
 export const CRITICAL_HP=.2; // fração de vida do adversário que libera as falas de Q e E
 // duração das cenas por lutador [Kael, Voraz]
 export const CINE=[{r:1.5,f:2},{r:1.5,f:2.5}];
-// abertura: golpes seguidos necessários, desequilíbrio (s), afastamento do alvo, intervalo mínimo (s)
-export const OPENING=[{hits:3,stagger:.8,push:2,cd:8},{hits:2,stagger:.9,push:3.5,cd:7}];
 // o Voraz afasta quem estiver colado ao começar a cena (sem dano e sem invulnerabilidade)
 export const REPEL=[{r:0,f:0},{r:2.5,f:3}];
 function away(a,d,n){const l=dist(a,d)||1,x=l>.01?(d.x-a.x)/l:1,z=(d.z-a.z)/l;d.x+=x*n;d.z+=z*n;clamp(d)}
-function startCine(a,d,key,extra,emit){const t=CINE[a.k][key];a.cine={key,t,dur:t,...extra};a.open=0;if(REPEL[a.k][key]&&dist(a,d)<2.6)away(a,d,REPEL[a.k][key]);emit('cine',a,d)}
-function combo(a,d,emit){if(d.block||d.stagger>0){d.stun=Math.min(d.stun,d.stagger||0);return}const o=OPENING[a.k];a.streak=a.streakT>0?a.streak+1:1;a.streakT=1.4;
- if(a.streak<o.hits||a.openCd>0)return;a.streak=0;a.openCd=o.cd;a.open=o.stagger+.3;d.stagger=d.stun=o.stagger;a.atk=a.buf=0;a.swing=null;away(a,d,o.push);emit('opening',a,d)}
+function startCine(a,d,key,extra,emit){const t=CINE[a.k][key];a.cine={key,t,dur:t,...extra};if(REPEL[a.k][key]&&dist(a,d)<2.6)away(a,d,REPEL[a.k][key]);emit('cine',a,d)}
 // duração (s) e velocidade do arrasto
 export const DRAG={nova:[.45,13],lance:[.6,16],ember:[.45,12]};
 export const WORLD={blocked:null};
@@ -35,7 +31,7 @@ function air(a,dt){a.y??=0;a.vy??=0;const i=a.inp;
  a.y=Math.min(9,a.y+a.vy*dt);if(a.y<=0){a.y=0;a.vy=0;a.hang=0;a.leap=false}}
 export function hit(a,d,dmg,kb,emit){
  if(d.dodge>.1)return false;
- cancel(d,emit);d.streak=0;
+ cancel(d,emit);
  if(d.block){dmg*=.2;kb*=.3;emit('guard',d)}else{d.stun=.35;emit('hit',d)}
  d.hp=Math.max(0,d.hp-dmg);const l=dist(a,d)||1;d.x+=(d.x-a.x)/l*kb;d.z+=(d.z-a.z)/l*kb;clamp(d);a.en=Math.min(100,a.en+6);return true}
 export function act(a,d,key,emit){
@@ -100,11 +96,11 @@ function unleash(a,d,emit){const c=a.cine;a.cine=null;a.atk=.25;
  if(c.key==='f'){a.dom=KITS[a.k].domain[1]==='stun'?9:7;if(!a.k)d.qte={s:Array.from({length:11},()=>'WASDJK'[Math.random()*6|0]).join(''),i:0,t:7.5,ai:1};emit('domain',a,d)}
  else if(c.type==='lance')a.shot={type:'lance',dmg:c.dmg,t:0,dur:.01,key:'r',live:false,life:2};
  else{a.storm={k:1,x:d.x,z:d.z,wait:.45,t:0,n:8,dmg:c.dmg/8};emit('storm',a.storm,d)}}
-export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)unleash(a,d,emit)}air(a,dt);a.healCd=Math.max(0,(a.healCd||0)-dt);for(const k of['stagger','streakT','open','openCd'])a[k]=Math.max(0,(a[k]||0)-dt);if(a.qte&&((a.qte.t-=dt)<=0||d.dom<=0))a.qte=null;const v=a.mv;if(v&&!a.go){if(a.stun>0||a.block||a.dodge>0||a.well||a.pulled>0)v.x=v.z=0;else{const m=Math.exp(-16*dt);v.x*=m;v.z*=m;a.x+=v.x*dt;a.z+=v.z*dt;clamp(a)}}a.go=false;control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
+export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)unleash(a,d,emit)}air(a,dt);a.healCd=Math.max(0,(a.healCd||0)-dt);if(a.qte&&((a.qte.t-=dt)<=0||d.dom<=0))a.qte=null;const v=a.mv;if(v&&!a.go){if(a.stun>0||a.block||a.dodge>0||a.well||a.pulled>0)v.x=v.z=0;else{const m=Math.exp(-16*dt);v.x*=m;v.z*=m;a.x+=v.x*dt;a.z+=v.z*dt;clamp(a)}}a.go=false;control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
  if(a.dash){a.x+=a.dash.x*dt;a.z+=a.dash.z*dt;clamp(a);if((a.dash.t-=dt)<=0)a.dash=null}
  const sw=a.swing;if(sw){const r=dist(a,d);if(r>1.1&&r<3&&a.stun<=0&&!(a.pulled>0)){const m=Math.min(r-1.1,11*dt);a.x+=(d.x-a.x)/r*m;a.z+=(d.z-a.z)/r*m;clamp(a)}
   if(a.y>0){a.hang=Math.max(a.hang||0,.12);if(dy(a,d)<2.5&&r<3)a.y+=(d.y+(a.slam?.7:0)-a.y)*Math.min(1,dt*8)}
-  if(a.stun>0)a.swing=null;else if((sw.t-=dt)<=0){a.swing=null;if(dist(a,d)<=2.1&&(a.slam?a.y-d.y<=2.4&&d.y-a.y<=.5:dy(a,d)<=1.3)&&hit(a,d,sw.dmg,sw.kb,emit)&&(combo(a,d,emit),1)&&(a.slam&&!d.block?(d.vy=-13,d.hang=0):d.y>.3&&(d.vy=0,d.hang=.3),a.heal)&&(a.heal.p+=d.block?.07:.17)>=.999){a.heal=null;a.healCd=45;a.hp=Math.min(200,a.hp+60);emit('healed',a,d)}}}
+  if(a.stun>0)a.swing=null;else if((sw.t-=dt)<=0){a.swing=null;if(dist(a,d)<=2.1&&(a.slam?a.y-d.y<=2.4&&d.y-a.y<=.5:dy(a,d)<=1.3)&&hit(a,d,sw.dmg,sw.kb,emit)&&(a.slam&&!d.block?(d.vy=-13,d.hang=0):d.y>.3&&(d.vy=0,d.hang=.3),a.heal)&&(a.heal.p+=d.block?.07:.17)>=.999){a.heal=null;a.healCd=45;a.hp=Math.min(200,a.hp+60);emit('healed',a,d)}}}
  const gap=dist(a,d);if(dy(a,d)<1.4&&gap<1&&gap>.01){const k=(1-gap)/2/gap,x=(a.x-d.x)*k,z=(a.z-d.z)*k;a.x+=x;a.z+=z;d.x-=x;d.z-=z;clamp(a);clamp(d)}
  if(a.buf>0){a.buf-=dt;if(a.atk<=0&&act(a,d,'atk',emit))a.buf=0}
  if(a.shot||a.seq)a.block=false;
@@ -118,7 +114,6 @@ export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)
  if(a.dom>0){a.dom-=dt;const t=KITS[a.k].domain[1];if(t==='stun')d.stun=Math.max(d.stun,.1);}}
 export function think(a,d,dt,level,emit){if(a.cine)return;
  
- if(a.open>0&&a.stun<=0&&(act(a,d,'f',emit)||act(a,d,'r',emit)))return;
  const q=a.qte;if(q&&(q.ai-=dt)<=0){q.ai={facil:1.2,normal:.8,dificil:.6}[level];act(a,d,'qte:'+(Math.random()<.93?q.s[q.i]:'x'),emit)}
  if(d.dom>0&&a.en>=100&&a.hp>d.hp)act(a,d,'f',emit);act(a,d,'h',emit);
  const[delay,def]=AI[level],r=dist(a,d);
@@ -127,6 +122,6 @@ export function think(a,d,dt,level,emit){if(a.cine)return;
  if(r>1.8)move(a,d.x-a.x,d.z-a.z,dt,level==='facil'?3:4.5);
  if((a.think-=dt)>0)return;a.think=delay;
  if((d.atk>0||d.pend||d.shot)&&Math.random()<def){if(Math.random()<.5)a.block=true,a.think=.6;else act(a,d,'dodge',emit);return}
- const safe=d.stagger>0||d.stun>.3||r>7;
+ const safe=d.stun>.3||r>7;
  for(const k of['f','r','e','q']){if((k==='f'||k==='r')&&!safe)continue;const s=KITS[a.k].skills[k];if((!s||r<s[4])&&Math.random()<.35&&act(a,d,k,emit))return}
  if(r<2.1)act(a,d,'atk',emit)}
