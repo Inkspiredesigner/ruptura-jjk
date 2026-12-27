@@ -56,7 +56,7 @@ Object.assign(CAST,{
  ev:[P([.2,.2,1],[-.6,.5,.6],[.2,.2,1],[-.6,.5,.6],[0,1,-.2]),P([.7,-.4,-.6],[.5,-.3,.4],[.1,.1,1],[0,0,1],[0,1,.4])],
  rv:[P([.9,.5,-.3],[.2,1,0],undefined,undefined,[0,1,-.25]),P([-.3,-.4,.9],[-.8,-.3,.5],undefined,undefined,[0,1,.45])],
  fv:[P([.2,1,.1],[-.3,1,0],undefined,undefined,[0,1,-.3]),P([.3,-.8,.5],[0,-1,.3],undefined,undefined,[0,1,.55])]});
-CAST.rl=[{...arms([.45,-.65,.6],[-.3,.15,1]),...stance,Spine:[0,1,.05]},{...arms([.22,-.25,1],[-.12,.05,1]),...stance,Spine:[0,1,.25]}];
+CAST.rl=[{...arms([.8,-.4,.5],[.15,.2,1]),...stance,Spine:[0,1,0]},{...arms([.22,-.5,.8],[-.4,.15,.9]),...stance,Spine:[0,1,.2]}];
 const run=(k)=>[0,1].map(i=>{const A=[0,-.75,.65],a=[0,-1,-.2],B=[0,-.9,-.45],b=[0,-.4,-.9];return{...arms([.3,-.9,i?k:-k],[0,-.2,1],[.3,-.9,i?-k:k],[0,-.2,1]),...(i?legs(B,b,A,a):legs(A,a,B,b)),Spine:[0,1,.2]}});
 function library(sk,g,libKind){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
  C.idle=pose('idle',[0,1,2],[G,G2,G]);C.guard=pose('guard',[0,.09],[G,{...G,...arms([.15,-.5,.85],[-.55,.8,.2])}]);
@@ -75,7 +75,12 @@ function library(sk,g,libKind){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
   const k=libKind,w=k?.14:.06,out=k?.4:.26,foot=[0,-.9,.45];
   const air=(sway,back,tilt)=>({...arms([out+sway,-1,-back*.8],[out*.55+sway,-1,.16-back*.5]),Spine:[0,1,tilt],
    LeftUpLeg:[w,-1,.03-back*.35+sway*.4],LeftLeg:[w*.4,-1,-.08-back*.55],RightUpLeg:[-w,-1,.17-back*.3-sway*.4],RightLeg:[-w*.4,-1,-.22-back*.5],LeftFoot:foot,RightFoot:foot});
-  C.hover=pose('hover',[0,2,4],[air(0,0,0),air(.05,0,.03),air(0,0,0)]);C.glide=pose('glide',[0,1.5,3],[air(0,1,.08),air(.04,1,.1),air(0,1,.08)])}C.hit=retarget(sk,'hit',base.hit);return C}
+  C.hover=pose('hover',[0,2,4],[air(0,0,0),air(.05,0,.03),air(0,0,0)]);const vary=(n,extra)=>C[n]=pose(n,[0,2,4],[0,.05,0].map(s=>({...air(s*.4,0,s*.5),...extra})));
+  vary('hover_bolso',{RightArm:[-.3,-1,-.12],RightForeArm:[.2,-.95,.22]});
+  vary('hover_cruzado',{LeftArm:[.16,-.9,.4],LeftForeArm:[-1,.12,.48],RightArm:[-.16,-.9,.36],RightForeArm:[1,.3,.36]});
+  }if(C.dodge&&C.hover){const times=[...Array(17)].map((_,i)=>i/10),it=C.dodge.tracks.map(t=>t.createInterpolant());
+  C.amove=bake(sk,'amove',times,(e,i,pw)=>{const j=sk.list.indexOf(e),n=e.n,w=/Shoulder|Arm|Hand/.test(n)?.8:/Spine|Neck|Head/.test(n)?.4:/UpLeg|Leg/.test(n)?.35:0,s=.05+.22*(1-Math.cos(times[i]/1.6*6.283))/2;
+   return pw.clone().multiply(Q().fromArray(C.hover.tracks[j].values,0).slerp(Q().fromArray(it[j].evaluate(s)),w))})}C.hit=retarget(sk,'hit',base.hit);return C}
 const libs={};
 export function make(k,color,mode){
  const c=CONFIG[k],g=(mode==='glb'||mode==='auto'&&rigged(cache[k]))&&cache[k],obj=clone(g?g.scene:base.obj),root=new THREE.Group();
@@ -85,16 +90,16 @@ export function make(k,color,mode){
  obj.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;m.frustumCulled=false;if(!g)m.material=new THREE.MeshStandardMaterial({color:new THREE.Color(color).multiplyScalar(.35),emissive:color,emissiveIntensity:.08,roughness:.4,metalness:.5})});
  const mixer=new THREE.AnimationMixer(obj),U={},L={},LOWER=/(Hips|UpLeg|Leg|Foot|Toe)/;
  for(const n in C)for(const[set,low]of[[U,false],[L,true]]){const a=set[n]=mixer.clipAction(new THREE.AnimationClip(n+(low?'_pernas':'_tronco'),C[n].duration,C[n].tracks.filter(t=>LOWER.test(t.name)===low)));
-  if(!['idle','walk','run','hover','glide'].includes(n)){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true}}
+  if(!['idle','walk','run','hover','amove','hover_bolso','hover_cruzado'].includes(n)){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true}}
  const bone=sk.by.RightHand?.b,left=sk.by.LeftHand?.b,hips=sk.by.Hips?.b,spine=sk.by.Spine?.b,y=obj.position.y;
  let cu,cl,t=0,twist=0,saved,wasAir=false,landing=0;const UP=new THREE.Vector3(0,1,0);
- const swap=(set,n,old)=>{if(!set[n]||n===old)return old;const fade=/hover|glide/.test(n+old)?.35:.14;set[n].reset().fadeIn(fade).play();set[old]?.fadeOut(fade);return n};
+ const swap=(set,n,old)=>{if(!set[n]||n===old)return old;const fade=/^hover.*hover/.test(n+old)?.7:/hover|amove/.test(n+old)?.35:.14;set[n].reset().fadeIn(fade).play();set[old]?.fadeOut(fade);return n};
  const yawBone=(b,a)=>{b.parent.updateWorldMatrix(true,false);const P=b.parent.getWorldQuaternion(Q());b.quaternion.premultiply(P.clone().invert().multiply(Q().setFromAxisAngle(UP,a)).multiply(P))};
  return{root,obj,clips:C,between(v){root.updateMatrixWorld(true);if(!bone||!left)return[root.localToWorld(v.set(0,1.2,.6)),.4];const b=bone.getWorldPosition(new THREE.Vector3());left.getWorldPosition(v);const gap=v.distanceTo(b);return[v.lerp(b,.5),gap]},hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
   const ch=st.cine?st.cine:st.shot&&!st.shot.live&&st.shot.dur>.1?st.shot:st.well?{t:0,dur:1}:st.seq,walking=st.moving&&!(st.y>.15)&&st.hp>0&&st.stun<=.12&&!(st.dodge>0),gait=st.speed<4?'walk':'run';
   const cn=st.k?st.cast&&st.cast+'v':st.cast==='e'?'eL':st.cast==='r'?'rl':st.cast;
   let n=st.hp<=0?'dead':ch?cn:st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?cn||'attack'+(st.combo||1):st.block?'guard':walking?gait:'idle';
-  const flying=st.k===0&&st.inp?.fly,floating=flying||st.k===1&&st.hang>0,drift=st.speed>(cu==='glide'?.8:1.8)?'glide':'hover',free=['idle','walk','run'].includes(n);
+  const flying=st.k===0&&st.inp?.fly,floating=flying||st.k===1&&st.hang>0,drift=st.speed>(cu==='amove'?.8:1.8)?'amove':st.k===0?['hover','hover_bolso','hover_cruzado'][Math.floor((st.flyT||0)/5)%3]:'hover',free=['idle','walk','run'].includes(n);
   if(st.y>.15){wasAir=true}else if(wasAir){wasAir=false;landing=.3}landing=Math.max(0,landing-dt);
   if(C.jump&&free&&(st.y>.15&&!floating||landing>0&&!st.moving))n='jump';if(floating&&st.y>.15&&free)n=drift;
   if(st.y>.3&&n.startsWith('attack')){const air=st.slam?'airdown':st.combo>=3?'airkick':'airpunch';if(C[air])n=air}
@@ -111,5 +116,5 @@ export function make(k,color,mode){
   if(saved){hips.quaternion.copy(saved[0]);spine.quaternion.copy(saved[1])}
   mixer.update(dt);
   if(hips&&spine){saved=[hips.quaternion.clone(),spine.quaternion.clone()];yawBone(hips,twist);yawBone(spine,-twist)}
-  obj.rotation.x+=((st.hp<=0?-1.5:0)-obj.rotation.x)*Math.min(1,dt*6);obj.position.y=y+(st.hp<=0?.15:0)+(cu==='hover'||cu==='glide'?Math.sin(t*1.8)*.045:0);
+  obj.rotation.x+=((st.hp<=0?-1.5:0)-obj.rotation.x)*Math.min(1,dt*6);obj.position.y=y+(st.hp<=0?.15:0)+(/^(hover|amove)/.test(cu)?Math.sin(t*1.8)*.045:0);
   if(!C.idle){obj.position.z=st.atk>0?Math.sin(st.atk*10)*.3:0;root.position.y=walking?Math.abs(Math.sin(t*11))*.1:0}}}}
