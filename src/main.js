@@ -54,7 +54,6 @@ function emit(type,a,d){const vol=+$('vol').value;
  if(type==='cancel'){say('Cena interrompida!');fx.wave(a.x,a.z,0xff3050,5);fx.shake=.6;return}
  if(type==='leap'){fx.wave(a.x,a.z,KITS[a.k].color,3);fx.dust(a.x,.2,a.z,6,.3);sfx('swoosh',vol);return}
  if(type==='grab'){fx.glow(a.x,1.2+(a.y||0),a.z,KITS[d.k].color,1.6,.25);fx.shake=.4;sfx('punch',vol);return}
- if(type==='opening'){say(a===fighters[0]?'ABERTURA! R ou F':'Desequilibrado!');fx.wave(d.x,d.z,0xffe45a,2.5);fx.shake=.35;return}
  if(type==='heal'){beep(400,.6,'sine');return}
  if(type==='healed'){say('Vida recuperada');fx.wave(a.x,a.z,0xffffff,6);fx.burst(a.x,1.2,a.z,0xffffff,200,4);fx.glow(a.x,1.2,a.z,0xffffff,2.5,.6);beep(900,.8,'sine');return}const c=KITS[a.k].color;
  if(type==='hit'){freeze=.06;const by=KITS[fighters[1-fighters.indexOf(a)]?.k??a.k].color;fx.glow(a.x,1.25,a.z,by,.6,.14);fx.dust(a.x,1.2,a.z,2,.18);fx.shake=.16;beep(150,.12,'square')}
@@ -148,7 +147,8 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   step(p,q,dt,emit);step(q,p,dt,emit);}
   cine=fighters.find(f=>f.cine);
   fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];const m=1-Math.exp(-18*dt);f.vx=(f.vx||0)+((f.x-old[i][0])/dt-(f.vx||0))*m;f.vz=(f.vz||0)+((f.z-old[i][1])/dt-(f.vz||0))*m;f.speed=Math.hypot(f.vx,f.vz);f.moving=f.speed>(f.moving?.7:1.4);
-   v.root.position.x=f.x;v.root.position.z=f.z;v.root.position.y=f.y||0;v.root.rotation.order='YXZ';const flat=Math.hypot(o.x-f.x,o.z-f.z),aim=f.atk>0||f.cine?Math.max(-.6,Math.min(.6,Math.atan2((f.y||0)-(o.y||0),flat||1))):f.y>.3&&f.inp?.fly&&f.moving?.45:0;v.root.rotation.x+=(aim-v.root.rotation.x)*Math.min(1,dt*9);v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);if(f.cine||f.y>.15)f.moving=false;v.update(dt,f);
+   v.root.position.x=f.x;v.root.position.z=f.z;v.root.position.y=f.y||0;v.root.rotation.order='YXZ';const flat=Math.hypot(o.x-f.x,o.z-f.z),fly=f.k===0&&f.inp?.fly&&f.y>.15,yr=v.root.rotation.y,fwd=(f.vx||0)*Math.sin(yr)+(f.vz||0)*Math.cos(yr),side=(f.vx||0)*Math.cos(yr)-(f.vz||0)*Math.sin(yr),lim=(x,m)=>Math.max(-m,Math.min(m,x));
+   v.root.rotation.z+=((fly&&!(f.atk>0)?lim(-side*.035,.18):0)-v.root.rotation.z)*Math.min(1,dt*6);const aim=f.atk>0||f.cine?Math.max(-.6,Math.min(.6,Math.atan2((f.y||0)-(o.y||0),flat||1))):fly?lim(fwd*.04,.24)-lim((f.vy||0)*.018,.11):0;v.root.rotation.x+=(aim-v.root.rotation.x)*Math.min(1,dt*9);v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);if(f.cine||f.y>.15)f.moving=false;v.update(dt,f);
    if(f.block&&Math.random()<dt*6)fx.shield(f.x,f.z,KITS[f.k].color,v.root.rotation.y);if(f.cast&&f.atk>.4&&!(f.dom>0&&!f.k)||f.dom>0&&f.k)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
    f.hand=f.k===0&&f.cast==='r'?v.between(hp)[0].clone():v.hand(hp,f.k===0&&f.cast==='e').clone();
    if(f.k&&f.cast&&f.atk>.25)fx.burst(f.hand.x,f.hand.y,f.hand.z,f.cast==='e'||f.cast==='f'?0xff7a12:0xffffff,4,1,true);
