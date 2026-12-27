@@ -14,13 +14,20 @@ function away(a,d,n){const l=dist(a,d)||1,x=l>.01?(d.x-a.x)/l:1,z=(d.z-a.z)/l;d.
 function startCine(a,d,key,extra,emit){const t=CINE[a.k][key];d.rest=true;d.swing=d.dash=null;d.buf=0;d.block=false;if(d.mv)d.mv.x=d.mv.z=0;a.cine={key,t,dur:t,...extra};if(REPEL[a.k][key]&&dist(a,d)<2.6)away(a,d,REPEL[a.k][key]);emit('cine',a,d)}
 // duração (s) e velocidade do arrasto
 export const DRAG={nova:[.45,13],lance:[.6,16],ember:[.45,12]};
+export const TP_RANGE=10,DOWN=2;
+export const aloft=f=>f.y>.4;
+export function canTp(a,x,z){const free=(x,z)=>Math.hypot(x,z)<=18&&!WORLD.blocked?.(x,z),o=a.foe,l=Math.hypot(x-a.x,z-a.z);
+ if(!(l<=TP_RANGE+.01)||o&&Math.abs(o.y-a.y)<1.8&&Math.hypot(x-o.x,z-o.z)<1.2)return false;
+ for(const[i,j]of[[0,0],[.4,0],[-.4,0],[0,.4],[0,-.4]])if(!free(x+i,z+j))return false;
+ for(let k=.25;k<l;k+=.25)if(!free(a.x+(x-a.x)*k/l,a.z+(z-a.z)*k/l))return false;return true}
 export const WORLD={blocked:null};
 export const grow=s=>s.type==='lance'?1:Math.min(1,(s.age||0)/.7);
 export const AI={facil:[.9,.1],normal:[.5,.3],dificil:[.22,.55]};
 export const fighter=(k,x)=>({k,x,z:0,y:0,vy:0,hp:200,en:50,cd:{},stun:0,block:false,dodge:0,atk:0,combo:0,ct:0,think:0,dom:0});
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const dy=(a,b)=>Math.abs((a.y||0)-(b.y||0));
-export function move(f,dx,dz,dt,s=6){if(f.rest||f.cine||f.stun>0||f.block||f.pulled>0||f.well)return;if(f.y>.15&&(f.k===0?f.inp?.fly:f.high)){f.go=true;if(f.mv)f.mv.x=f.mv.z=0;if(f.hopT>0)return;f.hopT=.16;
+export function move(f,dx,dz,dt,s=6){if(f.rest||f.cine||f.stun>0||f.block||f.pulled>0||f.well)return;if(aloft(f)){if(!f.ai)return; // no ar o jogador escolhe o destino
+  f.go=true;if(f.mv)f.mv.x=f.mv.z=0;if(f.hopT>0)return;f.hopT=.16;
   const l=Math.hypot(dx,dz)||1,o=f.foe,from={x:f.x,y:f.y,z:f.z};
   for(let i=0;i<6;i++){const x=f.x+dx/l*.25,z=f.z+dz/l*.25;if(Math.hypot(x,z)>18||WORLD.blocked?.(x,z)||o&&Math.abs(o.y-f.y)<1.4&&Math.hypot(x-o.x,z-o.z)<1.1&&Math.hypot(x-o.x,z-o.z)<Math.hypot(f.x-o.x,f.z-o.z))break;f.x=x;f.z=z}
   f.blink={...from,n:(f.blink?.n||0)+1};clamp(f);return}const l=Math.hypot(dx,dz)||1,v=f.mv??={x:0,z:0},m=1-Math.exp(-14*dt);v.x+=(dx/l*s-v.x)*m;v.z+=(dz/l*s-v.z)*m;f.x+=v.x*dt;f.z+=v.z*dt;f.go=true;clamp(f)}
@@ -47,6 +54,7 @@ export function act(a,d,key,emit){
  if(key==='h'){if(a.hp<=0||a.heal||a.healCd>0||a.hp>200*CRITICAL_HP)return false;a.heal={p:0};emit('heal',a,d);return true}
  if(key==='f'&&d.dom>0){if(a.en<100||a.hp<=0)return false;a.en=0;const win=a.hp>d.hp;emit('clash',win?a:d,win?d:a);
   if(win){d.dom=0;a.qte=null;a.stun=0;a.shot=null;a.cast='f';startCine(a,d,'f',{},emit)}return true}
+ if(key==='tp'){const t=a.tp;if(!t||!aloft(a)||a.stun>0||a.pulled>0||a.hp<=0||a.well||a.cd.tp>0||!canTp(a,t.x,t.z))return false;a.cd.tp=.3;a.blink={x:a.x,y:a.y,z:a.z,n:(a.blink?.n||0)+1};a.x=t.x;a.z=t.z;a.ok=[a.x,a.z];a.dash=null;if(a.mv)a.mv.x=a.mv.z=0;return true}
  if(a.well){if(key!=='t')return false;a.well.t=0;return true}
  if(a.stun>0||a.hp<=0||a.shot||a.pulled>0&&key!=='atk')return false;const K=KITS[a.k];
  if(key==='atk'){if(a.atk>0){a.buf=.25;return false}a.combo=a.ct>0?a.combo%5+1:1;a.ct=.9;a.slam=a.y>.3&&a.y-d.y>.6;a.cast=null;a.atk=[.32,.46,.66,.55,.7][a.combo-1];emit('punch',a);
@@ -72,8 +80,8 @@ function control(a,d,dt,emit){const w=a.well;if(!w)return;a.atk=.3;
 function powers(a,d,dt,emit){
  const s=a.storm;if(s&&(s.wait-=dt)<=0){const m=Math.min(1,dt*1.5);s.x+=(d.x-s.x)*m;s.z+=(d.z-s.z)*m;s.y=(s.y??d.y)+(d.y-(s.y??d.y))*m;
   if((s.t-=dt)<=0){s.t=.11;s.n--;emit('cut',{k:1,x:s.x,z:s.z,n:s.n},d);
-   if(Math.hypot(d.x-s.x,d.z-s.z)<3&&Math.abs(d.y-s.y)<2.2&&hit({x:s.x-.01,z:s.z,en:0},d,s.dmg,.05,emit)&&s.n>0)d.stun=Math.min(d.stun,.08);
-   if(s.n<=0)a.storm=null}}
+   if(Math.hypot(d.x-s.x,d.z-s.z)<3&&Math.abs(d.y-s.y)<2.2&&hit({x:s.x-.01,z:s.z,en:0},d,s.dmg,.05,emit)){if(!d.block)s.hit=true;if(s.n>0)d.stun=Math.min(d.stun,.08)}
+   if(s.n<=0){if(s.hit&&!(d.down>0))d.down=DOWN;a.storm=null}}}
  if(a.k&&a.dom>0){const en=a.en,cutd=(n,kind)=>{if(hit(a,d,n,0,emit))d.stun=Math.min(d.stun,.06);a.en=en;emit(kind,a,d)};
   if(a.dom<=.8){if(!a.final){a.final=true;cutd(10,'finale')}}else if((a.next=(a.next??.5)-dt)<=0){a.next=.35;cutd(2.4,'rain')}}
  else{a.next=.5;a.final=false}}
@@ -89,6 +97,7 @@ function fly(a,d,dt,emit){const s=a.shot;if(!s)return;const[,v,rad,kb]=SHOT[s.ty
  if(s.type==='orb'){if(Math.hypot(gap,high)<7&&gap<7&&gap>.1&&d.dodge<=0){const m=Math.min(gap,(3+11*(1-gap/7))*(d.block?.4:1)*dt)/gap;d.x+=(s.x-d.x)*m;d.z+=(s.z-d.z)*m;d.pulled=.1;d.y=Math.max(0,(d.y||0)+(s.y-1.1-(d.y||0))*m);clamp(d)}
   const o=d.shot;if(o?.live){const r=Math.hypot(o.x-s.x,o.z-s.z);if(r<1)d.shot=null;else if(r<6){o.x+=(s.x-o.x)/r*14*dt;o.z+=(s.z-o.z)/r*14*dt}}}
  if(high<1+rad*.6&&gap<(s.type==='lance'?rad:rad*(.3+.9*grow(s)))&&hit({x:px-s.vx,z:pz-s.vz,en:0},d,s.dmg,DRAG[s.type]&&!d.block?0:kb,emit)){a.en=Math.min(100,a.en+6);
+  if(s.type==='lance'&&!d.block&&!(d.down>0))d.down=DOWN;
   if(DRAG[s.type]&&!d.block){const[t,v]=DRAG[s.type];s.drag={t,v};s.x=d.x;s.z=d.z;emit('grab',d,a);return}
   if(s.type==='orb'&&!d.block){d.x+=(a.x-d.x)*.35;d.z+=(a.z-d.z)*.35}
   emit('boom',{k:a.k,x:cx,y:s.y,z:cz,type:s.type},d);a.shot=null;return}
@@ -99,7 +108,7 @@ function unleash(a,d,emit){const c=a.cine;a.cine=null;a.atk=.25;
  if(c.key==='f'){a.dom=KITS[a.k].domain[1]==='stun'?9:7;if(!a.k)d.qte={s:Array.from({length:11},()=>'WASDJK'[Math.random()*6|0]).join(''),i:0,t:7.5,ai:1};emit('domain',a,d)}
  else if(c.type==='lance')a.shot={type:'lance',dmg:c.dmg,t:0,dur:.01,key:'r',live:false,life:2};
  else{a.storm={k:1,x:d.x,z:d.z,wait:.45,t:0,n:8,dmg:c.dmg/8};emit('storm',a.storm,d)}}
-export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)unleash(a,d,emit)}a.hopT=Math.max(0,(a.hopT||0)-dt);a.foe={x:d.x,y:d.y||0,z:d.z};a.rest=!!d.cine;if(a.rest){a.block=false;a.swing=null;a.buf=0;if(a.well)a.well.ix=a.well.iz=0}air(a,dt);a.healCd=Math.max(0,(a.healCd||0)-dt);if(a.qte&&((a.qte.t-=dt)<=0||d.dom<=0))a.qte=null;const v=a.mv;if(v&&!a.go){if(a.stun>0||a.block||a.dodge>0||a.well||a.pulled>0)v.x=v.z=0;else{const m=Math.exp(-16*dt);v.x*=m;v.z*=m;a.x+=v.x*dt;a.z+=v.z*dt;clamp(a)}}a.go=false;control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
+export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)unleash(a,d,emit)}if(a.down>0){a.down=Math.max(0,a.down-dt);a.stun=Math.max(a.stun,a.down);a.swing=null;a.buf=0}a.hopT=Math.max(0,(a.hopT||0)-dt);a.foe={x:d.x,y:d.y||0,z:d.z};a.rest=!!d.cine;if(a.rest){a.block=false;a.swing=null;a.buf=0;if(a.well)a.well.ix=a.well.iz=0}air(a,dt);a.healCd=Math.max(0,(a.healCd||0)-dt);if(a.qte&&((a.qte.t-=dt)<=0||d.dom<=0))a.qte=null;const v=a.mv;if(v&&!a.go){if(a.stun>0||a.block||a.dodge>0||a.well||a.pulled>0)v.x=v.z=0;else{const m=Math.exp(-16*dt);v.x*=m;v.z*=m;a.x+=v.x*dt;a.z+=v.z*dt;clamp(a)}}a.go=false;control(a,d,dt,emit);fly(a,d,dt,emit);powers(a,d,dt,emit);a.pulled=Math.max(0,(a.pulled||0)-dt);
  if(a.dash){a.x+=a.dash.x*dt;a.z+=a.dash.z*dt;clamp(a);if((a.dash.t-=dt)<=0)a.dash=null}
  const sw=a.swing;if(sw){const r=dist(a,d);if(r>1.1&&r<3&&a.stun<=0&&!(a.pulled>0)){const m=Math.min(r-1.1,11*dt);a.x+=(d.x-a.x)/r*m;a.z+=(d.z-a.z)/r*m;clamp(a)}
   if(a.y>0){a.hang=Math.max(a.hang||0,.12);if(dy(a,d)<2.5&&r<3)a.y+=(d.y+(a.slam?.7:0)-a.y)*Math.min(1,dt*8)}
@@ -115,7 +124,7 @@ export function step(a,d,dt,emit){if(a.cine){a.block=false;if((a.cine.t-=dt)<=0)
    emit('impact',d,a)}
   if(--p.n>0)p.t=.12;else a.pend=null}
  if(a.dom>0){a.dom-=dt;const t=KITS[a.k].domain[1];if(t==='stun')d.stun=Math.max(d.stun,.1);}}
-export function think(a,d,dt,level,emit){if(a.cine||d.cine)return;
+export function think(a,d,dt,level,emit){a.ai=true;if(a.cine||d.cine)return;
  
  const q=a.qte;if(q&&(q.ai-=dt)<=0){q.ai={facil:1.2,normal:.8,dificil:.6}[level];act(a,d,'qte:'+(Math.random()<.93?q.s[q.i]:'x'),emit)}
  if(d.dom>0&&a.en>=100&&a.hp>d.hp)act(a,d,'f',emit);act(a,d,'h',emit);
