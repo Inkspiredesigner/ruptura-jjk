@@ -139,7 +139,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  else if(playing){const[p,q]=fighters,old=fighters.map(f=>[f.x,f.z]);
   let cine=fighters.find(f=>f.cine);
   if(fighters.online)netFrame(dt);else{
-  p.inp={fly:!!(keys.ShiftLeft||keys.ShiftRight),up:!!keys.KeyV-!!keys.KeyC};p.block=!p.cine&&!!keys.guard&&p.stun<=0&&!p.shot&&!p.seq;
+  p.inp={fly:!!(keys.ShiftLeft||keys.ShiftRight),up:!!keys.KeyV-!!keys.KeyC};p.block=!p.cine&&!p.rest&&!!keys.guard&&p.stun<=0&&!p.shot&&!p.seq;
   const fwd=!!keys.KeyW-!!keys.KeyS,side=!!keys.KeyD-!!keys.KeyA,s=Math.sin(yaw),c=Math.cos(yaw);
   const ix=-s*fwd+c*side,iz=-c*fwd-s*side,il=Math.hypot(ix,iz);p.dir=il?{x:ix/il,z:iz/il}:null;
   if(p.well){if(il)p.well.auto=false;if(!p.well.auto){p.well.ix=il?ix/il:0;p.well.iz=il?iz/il:0}}else if(il&&!p.cine)move(p,ix,iz,dt);
@@ -148,7 +148,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   cine=fighters.find(f=>f.cine);
   fighters.forEach((f,i)=>{const o=fighters[1-i],v=views[i];const m=1-Math.exp(-18*dt);f.vx=(f.vx||0)+((f.x-old[i][0])/dt-(f.vx||0))*m;f.vz=(f.vz||0)+((f.z-old[i][1])/dt-(f.vz||0))*m;f.speed=Math.hypot(f.vx,f.vz);f.moving=f.speed>(f.moving?.7:1.4);
    v.root.position.x=f.x;v.root.position.z=f.z;v.root.position.y=f.y||0;v.root.rotation.order='YXZ';const flat=Math.hypot(o.x-f.x,o.z-f.z),fly=f.k===0&&f.inp?.fly&&f.y>.15,yr=v.root.rotation.y,fwd=(f.vx||0)*Math.sin(yr)+(f.vz||0)*Math.cos(yr),side=(f.vx||0)*Math.cos(yr)-(f.vz||0)*Math.sin(yr),lim=(x,m)=>Math.max(-m,Math.min(m,x));
-   v.root.rotation.z+=((fly&&!(f.atk>0)?lim(-side*.035,.18):0)-v.root.rotation.z)*Math.min(1,dt*6);const aim=f.atk>0||f.cine?Math.max(-.6,Math.min(.6,Math.atan2((f.y||0)-(o.y||0),flat||1))):fly?lim(fwd*.04,.24)-lim((f.vy||0)*.018,.11):0;v.root.rotation.x+=(aim-v.root.rotation.x)*Math.min(1,dt*9);v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);if(f.cine||f.y>.15)f.moving=false;v.update(dt,f);
+   v.root.rotation.z+=((fly&&!(f.atk>0)?lim(-side*.004,.05):0)-v.root.rotation.z)*Math.min(1,dt*6);const aim=f.atk>0||f.cine?Math.max(-.6,Math.min(.6,Math.atan2((f.y||0)-(o.y||0),flat||1))):fly?lim(fwd*.004,.05):0;v.root.rotation.x+=(aim-v.root.rotation.x)*Math.min(1,dt*9);v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);if(f.cine||f.y>.15)f.moving=false;v.update(dt,f);
    if(f.block&&Math.random()<dt*6)fx.shield(f.x,f.z,KITS[f.k].color,v.root.rotation.y);if(f.cast&&f.atk>.4&&!(f.dom>0&&!f.k)||f.dom>0&&f.k)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
    f.hand=f.k===0&&f.cast==='r'?v.between(hp)[0].clone():v.hand(hp,f.k===0&&f.cast==='e').clone();
    if(f.k&&f.cast&&f.atk>.25)fx.burst(f.hand.x,f.hand.y,f.hand.z,f.cast==='e'||f.cast==='f'?0xff7a12:0xffffff,4,1,true);
@@ -160,6 +160,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   const hl=p.heal,q2=p.qte;$('heal').textContent=hl?'Recuperação (acerte golpes)':p.healCd>0?`H recarga ${Math.ceil(p.healCd)}s`:p.hp<=40?'H: recuperar vida':'';$('healbar').hidden=!hl;if(hl)$('healbar').firstChild.style.width=hl.p*100+'%';
   $('qte').hidden=!q2;if(q2)$('qte').innerHTML=`<p>Quebre o domínio · ${Math.max(0,q2.t).toFixed(1)}s</p>`+[...q2.s].map((c,i)=>`<b class="${i<q2.i?'ok':i===q2.i?'now':''}">${c}</b>`).join('');
   if(cine?.cine.key==='r'&&!cine.k){const v=views[fighters.indexOf(cine)],[m,gap]=v.between(sp),g=Math.min(1,(1-cine.cine.t/cine.cine.dur)*1.3);
+   for(const left of[false,true])if(Math.random()<dt*22){const from=v.hand(new THREE.Vector3(),left),to=m.clone();fx.solid(fx.shard,left?0xffd23a:0x22e6d0,from.x,from.y,from.z,.3,(o,k)=>{o.position.lerpVectors(from,to,k*k);o.position.y+=Math.sin(k*3.14)*.18;o.scale.set(.025,.09*(1-k*.5),.025);o.rotation.set(k*7,k*5,0)})}
    prism??=fx.projectile('lance');prism.set(m,Math.max(.03,g*Math.min(.3,gap*.5)),dt,false,v.root.rotation.y);lamps[0].color.set(0x8a40ff);lamps[0].position.copy(m);lamps[0].intensity=3+8*g}
   else if(prism){prism.remove();prism=null}
   document.body.classList.toggle('cine',!!p.cine);
@@ -184,7 +185,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   want.set(look.x+Math.sin(yaw)*far,look.y+.15+far*(.15+.27*zw),look.z+Math.cos(yaw)*far);
   if(Math.hypot(want.x-q.x,want.z-q.z)<1.6)want.y+=1.5;
   if(WORLD.blocked)for(let k=.15;k<=1;k+=.05)if(WORLD.blocked(look.x+(want.x-look.x)*k,look.z+(want.z-look.z)*k)){want.y+=(1-k)*far;break}
-  if(p.cine){const cine=p,i=0,yr=views[i].root.rotation.y,g=1-cine.cine.t/cine.cine.dur,an=yr+.9-g*.7,r=3.6-g*1.1;want.set(cine.x+Math.sin(an)*r,1.5+g*.3,cine.z+Math.cos(an)*r);look.set(cine.x,1.25+(cine.y||0),cine.z);want.y+=cine.y||0}
+  if(p.cine){const cine=p,i=0,yr=views[i].root.rotation.y,g=1-cine.cine.t/cine.cine.dur,an=yr+.9-g*.7,ult=cine.cine.key==='f',r=ult?2.75-g*.4:3.6-g*1.1;want.set(cine.x+Math.sin(an)*r,1.5+g*.3,cine.z+Math.cos(an)*r);look.set(cine.x,(ult?1.35:1.25)+(cine.y||0),cine.z);want.y+=cine.y||0}
   cam.position.lerp(want,soft);cam.lookAt(look);cam.position.x+=(Math.random()-.5)*fx.shake*.3;cam.position.y+=(Math.random()-.5)*fx.shake*.3;
   $('time').textContent=fighters.training?'∞':Math.ceil(time);$('combo').textContent=p.combo>1&&p.ct>0?p.combo+' golpes':'';
   hud(p);
