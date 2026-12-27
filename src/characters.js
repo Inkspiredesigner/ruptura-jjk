@@ -99,7 +99,7 @@ export function make(k,color,mode){
   const ch=st.cine?st.cine:st.shot&&!st.shot.live&&st.shot.dur>.1?st.shot:st.well?{t:0,dur:1}:st.seq,walking=st.moving&&!(st.y>.15)&&st.hp>0&&st.stun<=.12&&!(st.dodge>0),gait=st.speed<4?'walk':'run';
   const cn=st.k?st.cast&&st.cast+'v':st.cast==='e'?'eL':st.cast==='r'?'rl':st.cast;
   let n=st.hp<=0?'dead':ch?cn:st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?cn||'attack'+(st.combo||1):st.block?'guard':walking?gait:'idle';
-  const flying=st.k===0&&st.inp?.fly,floating=flying||st.k===1&&st.hang>0,drift=st.speed>(cu==='amove'?.8:1.8)?'amove':st.k===0?['hover','hover_bolso','hover_cruzado'][Math.floor((st.flyT||0)/5)%3]:'hover',free=['idle','walk','run'].includes(n);
+  const flying=st.k===0&&st.inp?.fly,floating=flying||st.k===1&&st.hang>0,drift=st.k===0?['hover','hover_bolso','hover_cruzado'][Math.floor((st.flyT||0)/5)%3]:'hover',free=['idle','walk','run'].includes(n);
   if(st.y>.15){wasAir=true}else if(wasAir){wasAir=false;landing=.3}landing=Math.max(0,landing-dt);
   if(C.jump&&free&&(st.y>.15&&!floating||landing>0&&!st.moving))n='jump';if(floating&&st.y>.15&&free)n=drift;
   if(st.y>.3&&n.startsWith('attack')){const air=st.slam?'airdown':st.combo>=3?'airkick':'airpunch';if(C[air])n=air}
