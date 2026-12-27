@@ -1,11 +1,11 @@
-import assert from 'assert';import {fighter,act,step,think,KITS} from './src/combat.js';
+import assert from 'assert';import {move,fighter,act,step,think,KITS} from './src/combat.js';
 for(const key of['q','e','r']){const a=fighter(0,-5),d=fighter(1,5),ev=[];a.en=100;a.hand={x:-4.5,y:1.4,z:.3};const emit=(t,o)=>ev.push([t,o.x]);
  assert(act(a,d,key,emit));assert(a.en<100&&a.cd[key]>0);assert(!act(a,d,key,emit),'sem repetir');
  let start;for(let i=0;i<320;i++){step(a,d,.02,emit);if(a.shot?.live&&start===undefined)start=a.shot.x}
  assert(Math.abs(start+4.5)<.01,'nasce na mão');assert.equal(ev.filter(e=>e[0]==='hit').length,1);
  assert.equal(d.hp,200-KITS[0].skills[key][3]);const boom=ev.find(e=>e[0]==='boom');assert(boom[1]>0,'impacto no alvo '+boom[1]);
  console.log(key,'ok, impacto x=',boom[1].toFixed(1),'dano',200-d.hp)}
-{const n=()=>{},a=fighter(0,-2),d=fighter(1,2);a.en=100;d.en=100;act(a,d,'f',n);assert(a.cine&&!act(d,a,'q',n)&&!act(d,a,'r',n)&&act(d,a,'jump',n));for(let i=0;i<20;i++){step(a,d,.02,n);step(d,a,.02,n)}assert(d.y>0&&a.cine,'sem congelar');for(let i=0;i<150;i++)step(a,d,.02,n);assert(a.dom>0);
+{const n=()=>{},a=fighter(0,-2),d=fighter(1,2);a.en=100;d.en=100;act(a,d,'f',n);assert(a.cine&&!act(d,a,'q',n)&&!act(d,a,'r',n)&&!act(d,a,'jump',n)&&!act(d,a,'atk',n)&&!act(d,a,'dodge',n));const x=d.x;move(d,1,0,.1);assert.equal(d.x,x,'repouso');for(let i=0;i<20;i++){step(a,d,.02,n);step(d,a,.02,n)}assert(d.rest&&a.cine);for(let i=0;i<150;i++)step(a,d,.02,n);assert(a.dom>0);
  const b=fighter(0,-5),c=fighter(1,5),ev=[],e=t=>ev.push(t);c.en=100;b.en=100;act(c,b,'q',e);for(let i=0;i<15;i++)step(c,b,.02,e);act(b,c,'f',e);for(let i=0;i<200;i++){step(c,b,.02,e);step(b,c,.02,e)}assert(ev.includes('cancel')&&!ev.includes('domain')&&!b.dom&&b.hp<200,'cancela')
  const g=fighter(0,0),h=fighter(1,1.5);h.y=4;h.hang=9;act(g,h,'atk',n);for(let i=0;i<20;i++)step(g,h,.02,n);assert.equal(h.hp,200,'alto demais');
  const i=fighter(1,-4),j=fighter(0,4);j.y=4;j.hang=9;i.en=100;act(i,j,'q',n);for(let k=0;k<60;k++)step(i,j,.02,n);assert(j.hp<200,'projétil sobe');
@@ -36,5 +36,7 @@ for(const[k,key,dmg]of[[0,'e',18],[0,'r',48],[1,'e',18]]){const a=fighter(k,-6),
 {const a=fighter(1,-6),d=fighter(0,0);a.en=100;act(a,d,'q',()=>{});for(let i=0;i<100;i++)step(a,d,.02,()=>{});assert(d.x<2.5,'Foice não arrasta');
  const g=fighter(0,0),h=fighter(1,1.2);g.y=3;g.hang=1;h.y=1.5;h.hang=1;act(g,h,'atk',()=>{});let low=0;for(let i=0;i<25;i++){step(g,h,.02,()=>{});step(h,g,.02,()=>{});low=Math.min(low,h.vy)}assert(h.hp<200&&low<-8,'derruba');console.log('arrasto e golpe de cima ok')}
 {const{CINE}=await import('./src/combat.js');assert.deepEqual(CINE,[{r:1.5,f:2},{r:1.5,f:2.5}]);
- const v=fighter(1,0),k=fighter(0,1.2);v.en=100;act(v,k,'f',()=>{});assert(k.x>3.5&&k.hp===200,'afasta');console.log('cenas curtas ok')}
+ const v=fighter(1,0),k=fighter(0,1.2);v.en=100;act(v,k,'f',()=>{});assert(k.x===1.2&&k.rest&&k.hp===200);for(let i=0;i<200;i++){step(v,k,.02,()=>{});step(k,v,.02,()=>{})}assert(!k.rest,'recupera');console.log('cenas curtas ok')}
+{const a=fighter(0,-8),d=fighter(1,8),n=()=>{};a.inp={fly:true,up:0};for(let i=0;i<50;i++)step(a,d,.02,n);const x=a.x;for(let i=0;i<50;i++){move(a,1,0,.02);step(a,d,.02,n)}assert(a.x-x>10,'voo rápido '+(a.x-x));assert(a.flyT>1.9);a.inp.fly=false;step(a,d,.02,n);assert.equal(a.flyT,0);
+ const v=fighter(1,0);v.y=2;v.inp={fly:true};for(let i=0;i<50;i++){move(v,1,0,.02);step(v,d,.02,n)}assert(v.x<6.5,'Voraz igual');console.log('voo do Kael ok')}
 console.log('dois lutadores e IA ok')
