@@ -14,6 +14,8 @@ import {VOICE} from './combat.js';
 import {destruction} from './destruct.js';
 import {forge} from './forge.js';
 import {loadSfx,sfx} from './sfx.js';
+import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
+import {aloft,canTp,TP_RANGE} from './combat.js';
 import {FX} from './fx.js';
 const $=id=>document.getElementById(id),R=new THREE.WebGLRenderer({antialias:true});
 document.body.prepend(R.domElement);R.shadowMap.enabled=true;
@@ -106,13 +108,27 @@ function leave(){if(swap){space.g.visible=false;arena.visible=true;scene.fog=swa
 let snap=null,me=0,sent=0;
 let prism=null;
 $('resume').onclick=()=>{paused=false;$('pause').hidden=true;pauseVoices(false)};$('quit').onclick=()=>{paused=false;pauseVoices(false);end('')};
-function start(training,online){$('pause').hidden=true;prism?.remove();prism=null;fx.hold(false);document.body.classList.remove('cine');ruin.reset();hush();leave();shots.forEach((s,i)=>{s?.v.remove();shots[i]=null});warp.uniforms.s.value=0;
+let ghost=null,sentTp=null;
+function dropGhost(){if(!ghost)return;scene.remove(ghost.o);ghost.mats.forEach(m=>m.dispose());ghost=null}
+function makeGhost(p){const o=cloneRig(views[0].root),mats=[],col=new THREE.Color(KITS[p.k].color),meshes=[];o.traverse(m=>{if(m.isMesh)meshes.push(m)});
+ for(const m of meshes){const body=new THREE.MeshBasicMaterial({map:[].concat(m.material)[0].map,color:col.clone().lerp(new THREE.Color(0xffffff),.5),transparent:true,opacity:.34,depthWrite:true});
+  m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox,thick=(Math.max(bb.max.y-bb.min.y,bb.max.z-bb.min.z)*.009).toPrecision(3),rim=new THREE.MeshBasicMaterial({color:col,side:THREE.BackSide,transparent:true,opacity:.8,depthWrite:false});
+  rim.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\n transformed+=normalize(normal)*float(${thick});`)};rim.customProgramCacheKey=()=>'rim'+thick;
+  m.material=body;m.castShadow=false;m.renderOrder=1;const line=m.clone();line.material=rim;line.renderOrder=2;if(m.isSkinnedMesh)line.bind(m.skeleton,m.bindMatrix);m.parent.add(line);mats.push(body,rim)}
+ o.visible=true;scene.add(o);ghost={o,mats,col,x:p.x,z:p.z,ok:false}}
+function aim3(p,ix,iz,il,dt){if(!aloft(p)||p.cine||p.rest||p.well||p.stun>0){dropGhost();return}
+ if(il&&!ghost)makeGhost(p);const g=ghost;if(!g)return;
+ if(il){const x=g.x+ix/il*9*dt,z=g.z+iz/il*9*dt;if(Math.hypot(x,z)<=18&&!WORLD.blocked?.(x,z)&&Math.hypot(x-p.x,z-p.z)<=TP_RANGE)g.x=x,g.z=z}
+ p.foe={x:fighters[1].x,y:fighters[1].y||0,z:fighters[1].z};g.ok=canTp(p,g.x,g.z);g.o.position.set(g.x,p.y,g.z);g.o.rotation.y=views[0].root.rotation.y;
+ g.mats.forEach(m=>{if(m.side===THREE.BackSide)m.color.set(g.ok?g.col:0xff2020)})}
+function teleport(){if(!ghost.ok)return;const p=fighters[0],x=ghost.x,z=ghost.z;if(fighters.online)send({t:'act',k:'tp',x,z});else{p.tp={x,z};if(!act(p,fighters[1],'tp',emit))return}dropGhost()}
+function start(training,online){dropGhost();$('pause').hidden=true;prism?.remove();prism=null;fx.hold(false);document.body.classList.remove('cine');ruin.reset();hush();leave();shots.forEach((s,i)=>{s?.v.remove();shots[i]=null});warp.uniforms.s.value=0;
  const k=online?online.chars[online.me]:+$('char').value;views?.forEach(v=>scene.remove(v.root));buildArena(online?online.arena:+$('arena').value);
  fighters=[fighter(k,-4),fighter(1-k,4)];if(online){me=online.me;snap=null;fighters=[fighter(k,me?4:-4),fighter(online.chars[1-me],me?-4:4)];fighters.online=true}views=fighters.map(f=>{const v=make(f.k,KITS[f.k].color,$('skin').value);scene.add(v.root);return v});
  WORLD.blocked=real===2&&imported?imported.blocked:null;for(const f of fighters){for(let r=0;r<15&&WORLD.blocked?.(f.x,f.z);r+=.5)f.z=r*(r*2%2?-1:1);clamp(f)}
  fighters.training=training;time=99;yaw=online&&online.me?Math.PI/2:-Math.PI/2;playing=true;paused=false;$('menu').hidden=true;over=0;$('banner').hidden=true;buildHud();$('hud').hidden=false;
  ['n0','n1'].forEach((id,i)=>$(id).textContent=KITS[fighters[i].k].name);say(training?'Treinamento':'Lute!')}
-function end(t){$('pause').hidden=true;hush();leave();playing=false;$('menu').hidden=false;$('hud').hidden=true;$('result').textContent=t;document.exitPointerLock?.()}
+function end(t){dropGhost();$('pause').hidden=true;hush();leave();playing=false;$('menu').hidden=false;$('hud').hidden=true;$('result').textContent=t;document.exitPointerLock?.()}
 const keys={};
 const action=k=>fighters.online?send({t:'act',k}):act(...fighters,k,emit);
 function netFrame(dt){const fw=!!keys.KeyW-!!keys.KeyS,sd=!!keys.KeyD-!!keys.KeyA,s=Math.sin(yaw),c=Math.cos(yaw),[p]=fighters;
@@ -125,7 +141,7 @@ lobby({setup:()=>({arena:+$('arena').value,cells:+$('arena').value===2&&imported
  end:w=>{result=w<0?'Empate':w===me?'Vitória':'Derrota';over=2.6;$('banner').textContent=result;$('banner').hidden=false},
  quit:t=>{if(playing&&fighters.online)end(t);else $('result').textContent=t}});
 onkeydown=e=>{keys[e.code]=true;if(!playing)return;if(fighters[0].qte&&/^Key[WASDJK]$/.test(e.code)){if(!e.repeat)action('qte:'+e.code[3]);return}if(e.code==='KeyP'&&!fighters.online)paused=!paused,$('pause').hidden=!paused,document.exitPointerLock?.(),pauseVoices(paused),0;if(e.code==='KeyM'){netLeave();return end('')};
- if(fighters.online&&e.code==='KeyP')return;const k={Space:'dodge',KeyQ:'q',KeyE:'e',KeyR:'r',KeyT:'t',KeyH:'h',KeyV:'jump',ShiftLeft:'leap',ShiftRight:'leap',KeyF:'f'}[e.code];if(k&&!paused&&!e.repeat){e.preventDefault();action(k)}};
+ if(fighters.online&&e.code==='KeyP')return;const k={Space:'dodge',KeyQ:'q',KeyE:'e',KeyR:'r',KeyT:'t',KeyH:'h',KeyV:'jump',ShiftLeft:'leap',ShiftRight:'leap',KeyF:'f'}[e.code];if(k==='dodge'&&ghost&&!paused){e.preventDefault();if(!e.repeat)teleport();return}if(k&&!paused&&!e.repeat){e.preventDefault();action(k)}};
 onkeyup=e=>keys[e.code]=false;
 R.domElement.onmousedown=e=>{if(!playing)return;if(!document.pointerLockElement)R.domElement.requestPointerLock?.();if(e.button===0&&!paused)action('atk');if(e.button===2)keys.guard=true};
 onmouseup=e=>{if(e.button===2)keys.guard=false};oncontextmenu=e=>e.preventDefault();
@@ -138,7 +154,8 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(playing&&over){over-=dt;views.forEach((v,i)=>{const f=fighters[i];f.stun=f.atk=f.dodge=0;f.moving=f.block=false;v.update(dt,f)});if(over<=0){over=0;$('banner').hidden=true;end(result)}}
  else if(playing){const[p,q]=fighters,old=fighters.map(f=>[f.x,f.z]);
   let cine=fighters.find(f=>f.cine);
-  if(fighters.online)netFrame(dt);else{
+  {const fw=!!keys.KeyW-!!keys.KeyS,sd=!!keys.KeyD-!!keys.KeyA,s=Math.sin(yaw),c=Math.cos(yaw),ix=-s*fw+c*sd,iz=-c*fw-s*sd;aim3(p,ix,iz,Math.hypot(ix,iz),dt)}
+  if(fighters.online)netFrame(dt);else{p.ai=false;
   p.inp={fly:!!(keys.ShiftLeft||keys.ShiftRight),up:!!keys.KeyV-!!keys.KeyC};p.block=!p.cine&&!p.rest&&!!keys.guard&&p.stun<=0&&!p.shot&&!p.seq;
   const fwd=!!keys.KeyW-!!keys.KeyS,side=!!keys.KeyD-!!keys.KeyA,s=Math.sin(yaw),c=Math.cos(yaw);
   const ix=-s*fwd+c*side,iz=-c*fwd-s*side,il=Math.hypot(ix,iz);p.dir=il?{x:ix/il,z:iz/il}:null;
@@ -163,7 +180,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   $('qte').hidden=!q2;if(q2)$('qte').innerHTML=`<p>Quebre o domínio · ${Math.max(0,q2.t).toFixed(1)}s</p>`+[...q2.s].map((c,i)=>`<b class="${i<q2.i?'ok':i===q2.i?'now':''}">${c}</b>`).join('');
   if(cine?.cine.key==='r'&&!cine.k){const v=views[fighters.indexOf(cine)],[m,gap]=v.between(sp),g=Math.min(1,(1-cine.cine.t/cine.cine.dur)*1.3);
    for(const left of[false,true])if(Math.random()<dt*22){const from=v.hand(new THREE.Vector3(),left),to=m.clone();fx.solid(fx.shard,left?0x9b30ff:0xffffff,from.x,from.y,from.z,.3,(o,k)=>{o.position.lerpVectors(from,to,k*k);o.position.y+=Math.sin(k*3.14)*.18;o.scale.set(.025,.09*(1-k*.5),.025);o.rotation.set(k*7,k*5,0)})}
-   prism??=fx.projectile('lance');prism.set(m,Math.max(.03,g*Math.min(.3,gap*.5)),dt,false,v.root.rotation.y);lamps[0].color.set(0x8a40ff);lamps[0].position.copy(m);lamps[0].intensity=1.5+2.5*g}
+   prism??=fx.projectile('lance');prism.set(m,Math.max(.03,g*Math.min(.3,gap*.5)),dt,false,v.root.rotation.y);lamps[0].color.set(0x8a40ff);lamps[0].position.copy(m);lamps[0].intensity=3+8*g}
   else if(prism){prism.remove();prism=null}
   document.body.classList.toggle('cine',!!cine);
   if((trail+=dt)>.09){trail=0;for(const f of fighters){const s=f.shot;if(s?.live&&s.type==='lance')ruin.dig(s.x,s.z,1.4);if(s?.live&&s.type==='reap')ruin.slash(s.x,s.z,1.6,Math.atan2(s.vz,s.vx));const w=f.well;if(w&&Math.random()<.35)ruin.crack(w.x,w.z,1)}}
