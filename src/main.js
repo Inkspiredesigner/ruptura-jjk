@@ -84,9 +84,9 @@ function emit(type,a,d){const vol=+$('vol').value;
  else if(type==='domain'){say('Domínio: '+KITS[a.k].domain[0]);if(a.k){fx.wave(a.x,a.z,0xff4a08,16);fx.debris(a.x,.3,a.z,0x2a1008,24);beep(40,1.8,'square')}fx.shake=.8;beep(70,2)}}
 const shots=[null,null],hp=new THREE.Vector3(),sp=new THREE.Vector3();
 const lamps=[0,1].map(()=>{const l=new THREE.PointLight(0xffffff,0,10);scene.add(l);return l});
-function drawShots(dt){let w=0;lamps.forEach(l=>l.intensity=0);fighters.forEach((f,i)=>{const s=f.shot;if(shots[i]&&(!s||shots[i].id!==s.id)){shots[i].v.remove();shots[i]=null}if(!s)return;
-  const v=(shots[i]??={id:s.id,v:s.type==='lance'&&prism?[prism,prism=null][0]:fx.projectile(s.type)}).v,k=s.live?1:1-Math.max(0,s.t)/s.dur;
-  if(s.live)sp.set(s.x,s.y,s.z);elsesp.copy(f.hand)
+function drawShots(dt){let w=0;lamps.forEach(l=>l.intensity=0);fighters.forEach((f,i)=>{const s=f.shot;if(shots[i]&&(!s||shots[i].s!==s)){shots[i].v.remove();shots[i]=null}if(!s)return;
+  const v=(shots[i]??={s,v:s.type==='lance'&&prism?[prism,prism=null][0]:fx.projectile(s.type)}).v,k=s.live?1:1-Math.max(0,s.t)/s.dur;
+  if(s.live)sp.set(s.x,s.y,s.z);else{sp.copy(f.hand);if(s.type==='lance')sp.y+=.5}
   v.set(sp,s.type==='lance'?(s.live?.3+.7*Math.min(1,(s.age||0)/.25):.3):s.type==='reap'?.3+.7*k:s.live?.18+1.5*grow(s):.1+.08*k,dt,s.live,s.live?Math.atan2(s.vx,s.vz):views[i].root.rotation.y);const lt=lamps[i];lt.color.set(v.col);lt.position.copy(sp);lt.intensity=6+9*k;
   sp.project(cam);if(sp.z<1){warp.uniforms.c.value.set(sp.x*.5+.5,sp.y*.5+.5);w=(s.type==='reap'?.04:s.type==='nova'?.012:.025)*k}});
  warp.uniforms.s.value=w;warp.uniforms.t.value+=dt}
@@ -167,7 +167,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
    v.root.position.x=f.x;v.root.position.z=f.z;v.root.position.y=f.y||0;
    if(f.blink&&f.blink.n!==(v.seen||0)){const b=f.blink,c=KITS[f.k].color;v.seen=b.n;v.gone=.05;fx.glow(b.x,b.y+1.1,b.z,c,1.5,.22,.4);fx.wave(b.x,b.z,c,.9);fx.glow(f.x,f.y+1.1,f.z,c,.8,.14)}
    v.gone=Math.max(0,(v.gone||0)-dt);v.root.visible=!v.gone;v.root.rotation.order='YXZ';const flat=Math.hypot(o.x-f.x,o.z-f.z),fly=f.k===0&&f.inp?.fly&&f.y>.15,yr=v.root.rotation.y,fwd=(f.vx||0)*Math.sin(yr)+(f.vz||0)*Math.cos(yr),side=(f.vx||0)*Math.cos(yr)-(f.vz||0)*Math.sin(yr),lim=(x,m)=>Math.max(-m,Math.min(m,x));
-   v.root.rotation.z+=((fly&&!(f.atk>0)?lim(-side*.004,.05):0)-v.root.rotation.z)*Math.min(1,dt*6);const aim=f.down>0?0:f.atk>0||f.cine?Math.max(-.6,Math.min(.6,Math.atan2((f.y||0)-(o.y||0),flat||1))):fly?lim(fwd*.004,.05):0;v.root.rotation.x+=(aim-v.root.rotation.x)*Math.min(1,dt*9);if(f.down>0)v.root.rotation.x=v.root.rotation.z=0;if(!(f.down>0))v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);if(f.cine||f.y>.15)f.moving=false;v.update(dt,f);
+   v.root.rotation.z+=((fly&&!(f.atk>0)?lim(-side*.004,.05):0)-v.root.rotation.z)*Math.min(1,dt*6);const aim=f.down>0?0:f.atk>0||f.cine?Math.max(-.6,Math.min(.6,Math.atan2((f.y||0)-(o.y||0),flat||1))):fly?lim(fwd*.004,.05):0;v.root.rotation.x+=(aim-v.root.rotation.x)*Math.min(1,dt*9);if(!(f.down>0))v.root.rotation.y=turn(v.root.rotation.y,f,o,f.x-old[i][0],f.z-old[i][1],dt);if(f.cine||f.y>.15)f.moving=false;v.update(dt,f);
    if(f.block&&Math.random()<dt*6)fx.shield(f.x,f.z,KITS[f.k].color,v.root.rotation.y);if(f.cast&&f.atk>.4&&!(f.dom>0&&!f.k)||f.dom>0&&f.k)fx.burst(f.x,1,f.z,KITS[f.k].color,2,1.5);
    f.hand=f.k===0&&f.cast==='r'?v.between(hp)[0].clone():v.hand(hp,f.k===0&&f.cast==='e').clone();
    if(f.k&&f.cast&&f.atk>.25)fx.burst(f.hand.x,f.hand.y,f.hand.z,f.cast==='e'||f.cast==='f'?0xff7a12:0xffffff,4,1,true);
