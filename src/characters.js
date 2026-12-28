@@ -98,6 +98,7 @@ export function make(k,color,mode){
  const mixer=new THREE.AnimationMixer(obj),U={},L={},LOWER=/(Hips|UpLeg|Leg|Foot|Toe)/;
  for(const n in C)for(const[set,low]of[[U,false],[L,true]]){const a=set[n]=mixer.clipAction(new THREE.AnimationClip(n+(low?'_pernas':'_tronco'),C[n].duration,C[n].tracks.filter(t=>LOWER.test(t.name)===low)));
   if(!['idle','walk','run','hover','amove','hover_bolso','hover_cruzado'].includes(n)){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true}}
+ const skins=[];obj.traverse(m=>{if(m.isSkinnedMesh)skins.push(m)});
  root.updateMatrixWorld(true);const hipH=sk.by.Hips?sk.by.Hips.b.getWorldPosition(new THREE.Vector3()).y:1;
  const bone=sk.by.RightHand?.b,left=sk.by.LeftHand?.b,hips=sk.by.Hips?.b,spine=sk.by.Spine?.b,y=obj.position.y;
  let cu,cl,t=0,twist=0,saved,wasAir=false,landing=0;const UP=new THREE.Vector3(0,1,0),tmp=new THREE.Vector3();
@@ -105,13 +106,15 @@ export function make(k,color,mode){
  const yawBone=(b,a)=>{b.parent.updateWorldMatrix(true,false);const P=b.parent.getWorldQuaternion(Q());b.quaternion.premultiply(P.clone().invert().multiply(Q().setFromAxisAngle(UP,a)).multiply(P))};
  return{root,obj,clips:C,between(v){root.updateMatrixWorld(true);if(!bone||!left)return[root.localToWorld(v.set(0,1.2,.6)),.4];const b=bone.getWorldPosition(new THREE.Vector3());left.getWorldPosition(v);const gap=v.distanceTo(b);return[v.lerp(b,.5),gap]},hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
   const ch=st.cine?st.cine:st.shot&&!st.shot.live&&st.shot.dur>.1?st.shot:st.well?{t:0,dur:1}:st.seq,walking=st.moving&&!(st.y>.15)&&st.hp>0&&st.stun<=.12&&!(st.dodge>0),gait=st.speed<4?'walk':'run';
-  const cn=st.k?st.cast&&st.cast+'v':st.cast==='e'?'eL':st.cast==='r'?'rl':st.cast;
+  // Voraz: o E usa a ativação que era do R; o R fica na pose parada
+  const cn=st.k?st.cast&&(st.cast==='e'?'rv':st.cast==='r'?'idle':st.cast+'v'):st.cast==='e'?'eL':st.cast==='r'?'rl':st.cast;
   let n=st.hp<=0?'dead':st.down>0&&C.down?'down':ch?cn:st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?cn||'attack'+(st.combo||1):st.block?'guard':walking?gait:'idle';
   const flying=st.k===0&&st.inp?.fly,floating=flying||st.k===1&&st.hang>0,drift=st.k===0?['hover','hover_bolso','hover_cruzado'][Math.floor((st.flyT||0)/5)%3]:'hover',free=['idle','walk','run'].includes(n);
   if(st.y>.15){wasAir=true}else if(wasAir){wasAir=false;landing=.3}landing=Math.max(0,landing-dt);
   if(C.jump&&free&&(st.y>.15&&!floating||landing>0&&!st.moving))n='jump';if(floating&&st.y>.15&&free)n=drift;
   if(st.y>.3&&n.startsWith('attack')){const air=st.slam?'airdown':st.combo>=3?'airkick':'airpunch';if(C[air])n=air}
   const aloft=st.y>.15&&!st.cine&&!/^(dead|down|hit|dodge|attack[345]|air.*)$/.test(n)?(floating?drift:C.jump?'jump':null):null;
+  if(n==='down'&&cu!=='down'){mixer.stopAllAction();U.down.reset().play();L.down.reset().play();cu=cl='down'} // corte seco: não mistura com a pose do arrasto
   cu=swap(U,n,cu);cl=swap(L,aloft||(!n.startsWith('air')&&n!=='jump'&&walking&&!/attack[345]/.test(n)?gait:n),cl);
   // direção das pernas em relação ao corpo (andar de lado ou de costas)
   let rel=0,back=false;if(walking){rel=Math.atan2(st.vx||0,st.vz||0)-root.rotation.y;rel=Math.atan2(Math.sin(rel),Math.cos(rel));if(Math.abs(rel)>1.75){back=true;rel-=Math.sign(rel)*Math.PI}rel=Math.max(-1.1,Math.min(1.1,rel))}
@@ -126,5 +129,7 @@ export function make(k,color,mode){
   mixer.update(dt);
   if(hips&&spine){saved=[hips.quaternion.clone(),spine.quaternion.clone()];yawBone(hips,twist);yawBone(spine,-twist)}
   obj.rotation.x+=((st.hp<=0?-1.5:0)-obj.rotation.x)*Math.min(1,dt*6);obj.position.y=y+(st.hp<=0?.15:0)+(/^(hover|amove)/.test(cu)?Math.sin(t*1.8)*.045:0);
-  if(st.down>0&&C.down){root.updateMatrixWorld(true);let low=Infinity;for(const e of sk.list)low=Math.min(low,e.b.getWorldPosition(tmp).y);obj.position.y+=root.position.y+.07-low}
+  if(st.down>0&&C.down){root.updateMatrixWorld(true);let low=Infinity; // apoia a superfície da malha (não os ossos) no chão
+   for(const m of skins){const n=m.geometry.attributes.position.count;for(let i=0;i<n;i+=7)low=Math.min(low,m.getVertexPosition(i,tmp).applyMatrix4(m.matrixWorld).y)}
+   if(low<Infinity)obj.position.y+=root.position.y+.01-low}
   if(!C.idle){obj.position.z=st.atk>0?Math.sin(st.atk*10)*.3:0;root.position.y=walking?Math.abs(Math.sin(t*11))*.1:0}}}}
