@@ -17,7 +17,7 @@ new WebSocketServer({server:web,path:'/ws',maxPayload:64e3}).on('connection',ws=
   else if(m.t==='set'&&!R.f){s.char=m.char?1:0;s.ready=!!m.ready;lobby(R)}
   else if(m.t==='start'&&i===0&&!R.f&&R.p.every(p=>p?.ws&&p.ready)){R.arena=+m.arena||0;const cells=new Set(Array.isArray(m.cells)?m.cells:[]);R.blocked=cells.size?(x,z)=>cells.has(Math.round(x*2)+','+Math.round(z*2)):null;
    R.voice=m.voice||{};R.f=R.p.map((p,n)=>fighter(p.char,n?4:-4));R.time=99;R.saved=null;R.p.forEach(p=>{p.in={x:0,z:0};p.acts=[]});R.p.forEach((p,n)=>send(p,{t:'start',me:n,arena:R.arena,chars:R.p.map(q=>q.char)}))}
-  else if(m.t==='in'){s.in={x:+m.x||0,z:+m.z||0,block:!!m.block,fly:!!m.fly,up:Math.sign(+m.up||0)};const h=m.hand,f=R.f?.[i];if(f&&h&&Math.hypot(h.x-f.x,h.z-f.z)<2&&h.y-f.y>-.5&&h.y-f.y<3)f.hand={x:+h.x,y:+h.y,z:+h.z}}
+  else if(m.t==='in'){s.in={x:+m.x||0,z:+m.z||0,block:!!m.block,fly:!!m.fly,up:Math.sign(+m.up||0)};const h=m.hand,f=R.f?.[i];if(f&&h&&Math.hypot(h.x-f.x,h.z-f.z)<2&&h.y>0&&h.y<3)f.hand={x:+h.x,y:+h.y,z:+h.z}}
   else if(m.t==='act'&&/^(atk|dodge|jump|leap|[qerfth]|qte:[WASDJK]|tp)$/.test(m.k)&&s.acts.length<6){if(m.k==='tp'&&R.f?.[i])R.f[i].tp={x:+m.x,z:+m.z};s.acts.push(m.k)}
   else if(m.t==='leave'){drop(R,i);R=null}});
  ws.on('close',()=>{const s=R?.p[i];if(!s||s.ws!==ws||!rooms.has(R.code))return;s.ws=null;send(R.p[1-i],{t:'lost'});const room=R,n=i;s.timer=setTimeout(()=>drop(room,n),10000)})});
