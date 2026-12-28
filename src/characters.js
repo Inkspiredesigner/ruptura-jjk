@@ -26,7 +26,7 @@ export async function loadAll(warn){
  const f=new FBXLoader(),[box,re]=await Promise.all(['Boxing','Reaction'].map(n=>f.loadAsync(`models/anim/${n}.fbx`)));
  
  const unique=o=>{const seen={};o.traverse(b=>{if(!b.isBone)return;const n=b.name;if(seen[n])b.name=n+'_dup'+seen[n]++;else seen[n]=1})};unique(box);
- extra=await Promise.all([['Hook_Punch',/Hand$/],['Martelo_2',/Foot$/],['Knee_Jabs_To_Uppercut',/Hand$/],['Armada',/Foot$/],['Dodging',/Head$/],['Jump',/Head$/],['Idle',/Head$/],['AirPunch',/Hand$/],['AirKick',/Foot$/],['AirKickDown',/Foot$/]].map(async([n,re])=>{const o=await f.loadAsync(`models/anim/${n}.fbx`);unique(o);return{obj:o,clip:o.animations[0],at:contact(o,o.animations[0],re)}}).map(p=>p.catch(()=>null)));
+ extra=await Promise.all([['Hook_Punch',/Hand$/],['Martelo_2',/Foot$/],['Knee_Jabs_To_Uppercut',/Hand$/],['Armada',/Foot$/],['Dodging',/Head$/],['Jump',/Head$/],['Idle',/Head$/],['AirPunch',/Hand$/],['AirKick',/Foot$/],['AirKickDown',/Foot$/],['VorazE',/Hand$/]].map(async([n,re])=>{const o=await f.loadAsync(`models/anim/${n}.fbx`);unique(o);return{obj:o,clip:o.animations[0],at:contact(o,o.animations[0],re)}}).map(p=>p.catch(()=>null)));
  const fall=await glbClip('models/anim/queda.glb').catch(()=>{warn('Queda não carregou');return null});
  base={fall,obj:box,attack:box.animations[0],hit:re.animations[0]};
  await Promise.all(CONFIG.map((c,i)=>new GLTFLoader().loadAsync(c.url).then(g=>cache[i]=g).catch(()=>warn(`Modelo ausente ou inválido: ${c.url}. Usando o humanoide.`))))}
@@ -76,7 +76,7 @@ function library(sk,g,libKind){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
  const punch=(s,z)=>({...G,[s+'Arm']:[0,-.05,1],[s+'ForeArm']:[0,0,1],Spine:[0,1,z]});
  [['Right',.18],['Left',.22],['Right',.38]].forEach(([s,z],i)=>C['attack'+(i+1)]=pose('attack'+(i+1),[0,.32,.52,1],[G,punch(s,z),punch(s,z),G]));
  // gancho (2º golpe) e martelo (3º): recorta em torno do contato e encaixa nos tempos do combate
- [[0,'attack2',.18,.46,.35,.4],[1,'attack3',.28,.66,.55,.55],[2,'attack4',.24,.55,.45,.45],[3,'attack5',.3,.7,.6,.55],[4,'dodge',.17,.35,.45,.45],[7,'airpunch',.14,.4,.3,.3],[8,'airkick',.24,.55,.45,.45],[9,'airdown',.24,.55,.45,.45]].forEach(([i,n,hitAt,dur,lead,tail])=>{const e=extra[i];if(!e)return;const full=retarget(sk,n,e.clip,e.obj),t0=Math.max(0,e.at-lead),N=Math.round(dur*60),times=[...Array(N+1)].map((_,j)=>j/N*dur);
+ [[0,'attack2',.18,.46,.35,.4],[1,'attack3',.28,.66,.55,.55],[2,'attack4',.24,.55,.45,.45],[3,'attack5',.3,.7,.6,.55],[4,'dodge',.17,.35,.45,.45],[7,'airpunch',.14,.4,.3,.3],[8,'airkick',.24,.55,.45,.45],[9,'airdown',.24,.55,.45,.45],[10,'ev',.78,1,.9,.5]].forEach(([i,n,hitAt,dur,lead,tail])=>{const e=extra[i];if(!e)return;const full=retarget(sk,n,e.clip,e.obj),t0=Math.max(0,e.at-lead),N=Math.round(dur*60),times=[...Array(N+1)].map((_,j)=>j/N*dur);
   C[n]=new THREE.AnimationClip(n,dur,full.tracks.map(tr=>{const it=tr.createInterpolant(),out=[];for(const t of times){const s=t<hitAt?t0+(e.at-t0)*t/hitAt:e.at+tail*(t-hitAt)/(dur-hitAt);out.push(...it.evaluate(Math.min(s,e.clip.duration)))}return new THREE.QuaternionKeyframeTrack(tr.name,times,out)}))});
  if(extra[5]){C.jump=retarget(sk,'jump',extra[5].clip,extra[5].obj);C.jump.marks=jumpMarks(extra[5].obj,extra[5].clip)}if(extra[6])C.idle=retarget(sk,'idle',extra[6].clip,extra[6].obj);{// no ar: tronco em pé, pernas soltas e um pouco diferentes entre si, pés para baixo
   const k=libKind,w=k?.14:.06,out=k?.4:.26,foot=[0,-.9,.45];
@@ -100,7 +100,7 @@ export function make(k,color,mode){
   if(!['idle','walk','run','hover','amove','hover_bolso','hover_cruzado'].includes(n)){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true}}
  root.updateMatrixWorld(true);const hipH=sk.by.Hips?sk.by.Hips.b.getWorldPosition(new THREE.Vector3()).y:1;
  const bone=sk.by.RightHand?.b,left=sk.by.LeftHand?.b,hips=sk.by.Hips?.b,spine=sk.by.Spine?.b,y=obj.position.y;
- let cu,cl,t=0,twist=0,saved,wasAir=false,landing=0;const UP=new THREE.Vector3(0,1,0);
+ let cu,cl,t=0,twist=0,saved,wasAir=false,landing=0;const UP=new THREE.Vector3(0,1,0),tmp=new THREE.Vector3();
  const swap=(set,n,old)=>{if(!set[n]||n===old)return old;const fade=/^hover.*hover/.test(n+old)?.7:/hover|amove/.test(n+old)?.35:.14;set[n].reset().fadeIn(fade).play();set[old]?.fadeOut(fade);return n};
  const yawBone=(b,a)=>{b.parent.updateWorldMatrix(true,false);const P=b.parent.getWorldQuaternion(Q());b.quaternion.premultiply(P.clone().invert().multiply(Q().setFromAxisAngle(UP,a)).multiply(P))};
  return{root,obj,clips:C,between(v){root.updateMatrixWorld(true);if(!bone||!left)return[root.localToWorld(v.set(0,1.2,.6)),.4];const b=bone.getWorldPosition(new THREE.Vector3());left.getWorldPosition(v);const gap=v.distanceTo(b);return[v.lerp(b,.5),gap]},hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
@@ -125,5 +125,6 @@ export function make(k,color,mode){
   if(saved){hips.quaternion.copy(saved[0]);spine.quaternion.copy(saved[1])}
   mixer.update(dt);
   if(hips&&spine){saved=[hips.quaternion.clone(),spine.quaternion.clone()];yawBone(hips,twist);yawBone(spine,-twist)}
-  obj.rotation.x+=((st.hp<=0?-1.5:0)-obj.rotation.x)*Math.min(1,dt*6);obj.position.y=y+(st.down>0&&base.fall?(base.fall.drop[Math.round((1-st.down/2)*60)]-1)*hipH:0)+(st.hp<=0?.15:0)+(/^(hover|amove)/.test(cu)?Math.sin(t*1.8)*.045:0);
+  obj.rotation.x+=((st.hp<=0?-1.5:0)-obj.rotation.x)*Math.min(1,dt*6);obj.position.y=y+(st.hp<=0?.15:0)+(/^(hover|amove)/.test(cu)?Math.sin(t*1.8)*.045:0);
+  if(st.down>0&&C.down){root.updateMatrixWorld(true);let low=Infinity;for(const e of sk.list)low=Math.min(low,e.b.getWorldPosition(tmp).y);obj.position.y+=root.position.y+.07-low}
   if(!C.idle){obj.position.z=st.atk>0?Math.sin(st.atk*10)*.3:0;root.position.y=walking?Math.abs(Math.sin(t*11))*.1:0}}}}
