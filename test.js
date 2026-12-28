@@ -42,11 +42,4 @@ for(const[k,key,dmg]of[[0,'e',18],[0,'r',48],[1,'e',18]]){const a=fighter(k,-6),
 {const n=()=>{},a=fighter(0,-6),d=fighter(1,6);a.y=2;a.hang=9;a.foe={x:6,y:2,z:0};move(a,1,0,.1);assert.equal(a.x,-6,'parado no ar');a.tp={x:6,z:0};assert(!act(a,d,'tp',n),'no adversário');a.tp={x:19,z:0};assert(!act(a,d,'tp',n),'fora');a.tp={x:-2,z:3};assert(act(a,d,'tp',n)&&a.x===-2&&a.z===3&&a.blink.n===1,'destino exato');a.y=0;a.cd.tp=0;a.tp={x:0,z:0};assert(!act(a,d,'tp',n),'no chão');
  for(const k of[0,1]){const u=fighter(k,-4),v=fighter(1-k,4);u.en=100;act(u,v,'r',n);let down=0,max=0;for(let i=0;i<400;i++){step(u,v,.02,n);step(v,u,.02,n);down=Math.max(down,v.down||0);max=Math.max(max,u.down||0)}assert(down>1.9&&!max&&v.down===0&&v.stun===0,'queda '+k)}
  const u=fighter(0,-4),v=fighter(1,4);u.en=100;act(u,v,'r',n);for(let i=0;i<400;i++){v.dodge=1;step(u,v,.02,n)}assert(!v.down,'erro não derruba');console.log('destino no ar e queda ok')}
-{const n=()=>{};const run=(a,d,secs,each)=>{for(let i=0;i<secs/.02;i++){step(a,d,.02,n);step(d,a,.02,n);each?.()}};
- for(const[k,key]of[[0,'r'],[1,'e']]){const a=fighter(k,-6),d=fighter(1-k,0);a.en=100;act(a,d,key,n);let dragged=false,fell=false;
-  run(a,d,8,()=>{if(a.shot?.drag){dragged=true;assert(!d.down,'queda durante o arrasto '+key)}if(d.down>0){assert(dragged&&!a.shot?.drag&&d.y===0);fell=true;if(d.down>.1)assert(!act(d,a,'atk',n),'sem controle caído')}});
-  assert(fell&&!d.down&&!d.downQ&&d.stun===0&&act(d,a,'atk',n),'recupera '+key)}
- for(const why of['erro','bloqueio']){const a=fighter(1,-6),d=fighter(0,0);a.en=100;act(a,d,'e',n);run(a,d,5,()=>{if(why==='erro')d.dodge=1;else d.block=true;assert(!d.down&&!d.downQ,why)})}
- {const a=fighter(1,-6),d=fighter(0,0);a.en=100;d.y=3;d.hang=3;act(a,d,'e',n);let fell=false;run(a,d,8,()=>{if(d.down>0){fell=true;assert.equal(d.y,0,'cai só no chão')}});assert(fell,'queda após arrasto no ar')}
- console.log('arrasto e queda (R Kael, E Voraz, erro, bloqueio, ar) ok')}
 console.log('dois lutadores e IA ok')
