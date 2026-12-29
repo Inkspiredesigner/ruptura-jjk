@@ -87,7 +87,30 @@ function library(sk,g,libKind){const pose=(n,t,p)=>bake(sk,n,t,aim(sk,p)),C={};
   vary('hover_cruzado',{LeftArm:[.16,-.9,.4],LeftForeArm:[-1,.12,.48],RightArm:[-.16,-.9,.36],RightForeArm:[1,.3,.36]});
   }if(C.dodge&&C.hover){const times=[...Array(17)].map((_,i)=>i/10),it=C.dodge.tracks.map(t=>t.createInterpolant());
   C.amove=bake(sk,'amove',times,(e,i,pw)=>{const j=sk.list.indexOf(e),n=e.n,w=/Shoulder|Arm|Hand/.test(n)?.8:/Spine|Neck|Head/.test(n)?.4:/UpLeg|Leg/.test(n)?.35:0,s=.05+.22*(1-Math.cos(times[i]/1.6*6.283))/2;
-   return pw.clone().multiply(Q().fromArray(C.hover.tracks[j].values,0).slerp(Q().fromArray(it[j].evaluate(s)),w))})}if(base.fall)C.down=retarget(sk,'down',base.fall.clip,base.fall.obj,true);C.hit=retarget(sk,'hit',base.hit);return C}
+   return pw.clone().multiply(Q().fromArray(C.hover.tracks[j].values,0).slerp(Q().fromArray(it[j].evaluate(s)),w))})}if(base.fall){
+  C.down=retarget(sk,'down',base.fall.clip,base.fall.obj,true);
+  // Recuperação suave da cabeça/pescoço: a animação de queda termina com
+  // esses ossos inclinados para trás em alguns rigs. Leva-os gradualmente
+  // à pose neutra original antes de liberar o controle para idle.
+  const recoveryStart=C.down.duration*.72, recoveryEnd=C.down.duration;
+  C.down.tracks=C.down.tracks.map(tr=>{
+   const boneName=tr.name.replace(/\.quaternion$/,'');
+   if(!/^(Neck|Head)$/.test(short(boneName)))return tr;
+   const bind=sk.by[short(boneName)]?.l;if(!bind)return tr;
+   const sample=tr.createInterpolant(),times=[];
+   for(let t=0;t<C.down.duration;t+=1/30)times.push(t);
+   times.push(recoveryStart,recoveryEnd);
+   times.sort((a,b)=>a-b);
+   const values=[];
+   for(const t of times){
+    const q=new THREE.Quaternion().fromArray(sample.evaluate(t));
+    if(t>recoveryStart){const f=THREE.MathUtils.smoothstep((t-recoveryStart)/(recoveryEnd-recoveryStart),0,1);q.slerp(bind,f)}
+    values.push(q.x,q.y,q.z,q.w);
+   }
+   return new THREE.QuaternionKeyframeTrack(tr.name,times,values);
+  });
+ }
+ C.hit=retarget(sk,'hit',base.hit);return C}
 const libs={};
 export function make(k,color,mode){
  const c=CONFIG[k],g=(mode==='glb'||mode==='auto'&&rigged(cache[k]))&&cache[k],obj=clone(g?g.scene:base.obj),root=new THREE.Group();
