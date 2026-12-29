@@ -44,7 +44,7 @@ function retarget(sk,name,clip,from,exact){const SEG={...CHILD,Spine1:'Spine2',S
  for(const e of sk.list){const s=S.by[e.n],a=s&&dir(sk,e),b=s&&dir(S,e);const parent=sk.list.find(x=>x.b===e.b.parent);
   align.set(e.n,a&&b?Q().setFromUnitVectors(a,b):/Hand/.test(e.n)&&parent?align.get(parent.n):Q())}
  for(let t=0;t<clip.duration;t+=1/30)times.push(t);
- return bake(sk,name,times,(e,i)=>{const s=S.by[e.n];if(!s)return;mx.setTime(times[i]);src.updateMatrixWorld(true);const w=s.b.getWorldQuaternion(Q()).multiply(s.w.clone().invert()).multiply(align.get(e.n)).multiply(e.w);const c=exact&&sk.by[SEG[e.n]],sc=c&&S.by[SEG[e.n]];if(sc){const want=sc.b.getWorldPosition(new THREE.Vector3()).sub(s.b.getWorldPosition(new THREE.Vector3())).normalize(),cur=c.b.position.clone().normalize().applyQuaternion(w);w.premultiply(Q().setFromUnitVectors(cur,want))}return w})}
+ return bake(sk,name,times,(e,i)=>{const s=S.by[e.n];if(!s)return;mx.setTime(times[i]);src.updateMatrixWorld(true);const w=s.b.getWorldQuaternion(Q()).multiply(s.w.clone().invert()).multiply(align.get(e.n)).multiply(e.w);const c=exact&&sk.by[SEG[e.n]],sc=c&&S.by[SEG[e.n]];if(sc&&e.n!=='Neck'){const want=sc.b.getWorldPosition(new THREE.Vector3()).sub(s.b.getWorldPosition(new THREE.Vector3())).normalize(),cur=c.b.position.clone().normalize().applyQuaternion(w);w.premultiply(Q().setFromUnitVectors(cur,want))}return w})}
 // poses: direção de cada membro (+z frente, +x lado esquerdo)
 const arms=(a,f,a2=a,f2=f)=>({LeftArm:a,LeftForeArm:f,RightArm:[-a2[0],a2[1],a2[2]],RightForeArm:[-f2[0],f2[1],f2[2]]});
 const legs=(u,l,u2=u,l2=l)=>({LeftUpLeg:u,LeftLeg:l,RightUpLeg:u2,RightLeg:l2});
