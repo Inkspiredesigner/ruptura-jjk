@@ -107,7 +107,7 @@ export function make(k,color,mode){
  const yawBone=(b,a)=>{b.parent.updateWorldMatrix(true,false);const P=b.parent.getWorldQuaternion(Q());b.quaternion.premultiply(P.clone().invert().multiply(Q().setFromAxisAngle(UP,a)).multiply(P))};
  return{root,obj,clips:C,between(v){root.updateMatrixWorld(true);if(!bone||!left)return[root.localToWorld(v.set(0,1.2,.6)),.4];const b=bone.getWorldPosition(new THREE.Vector3());left.getWorldPosition(v);const gap=v.distanceTo(b);return[v.lerp(b,.5),gap]},hand(v,l){root.updateMatrixWorld(true);const b=l?left:bone;return b?b.getWorldPosition(v):root.localToWorld(v.set(l?.35:-.35,1.25,.55))},update(dt,st){t+=dt;
   const ch=st.cine?st.cine:st.shot&&!st.shot.live&&st.shot.dur>.1?st.shot:st.well?{t:0,dur:1}:st.seq,walking=st.moving&&!(st.y>.15)&&st.hp>0&&st.stun<=.12&&!(st.dodge>0),gait=st.speed<4?'walk':'run';
-  const cn=st.k?(st.cast==='e'?'rv':st.cast==='r'?'idle':st.cast&&st.cast+'v'):st.cast==='e'?'eL':st.cast==='r'?'rl':st.cast;
+  const cn=st.k?(st.cast==='e'||st.cast==='r'?'rv':st.cast&&st.cast+'v'):st.cast==='e'?'eL':st.cast==='r'?'rl':st.cast;
   let n=st.hp<=0?'dead':st.down>0&&C.down?'down':ch?cn:st.stun>.12?'hit':st.dodge>0?'dodge':st.atk>0?cn||'attack'+(st.combo||1):st.block?'guard':walking?gait:'idle';
   const flying=st.k===0&&st.inp?.fly,floating=flying||st.k===1&&st.hang>0,drift=st.k===0?['hover','hover_bolso','hover_cruzado'][Math.floor((st.flyT||0)/5)%3]:'hover',free=['idle','walk','run'].includes(n);
   if(st.y>.15){wasAir=true}else if(wasAir){wasAir=false;landing=.3}landing=Math.max(0,landing-dt);
